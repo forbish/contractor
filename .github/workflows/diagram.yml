@@ -1,0 +1,48 @@
+name: Publish sync diagram
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/sync-paths.mmd
+  workflow_dispatch:
+
+concurrency:
+  group: publish-sync-diagram
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Export Mermaid to SVG
+        run: |
+          mkdir "$RUNNER_TEMP/diagram"
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD/docs:/data:ro" -v "$RUNNER_TEMP/diagram:/output" \
+            minlag/mermaid-cli:11.16.0@sha256:29077c6bd02f14bdfdd5fee552d9c00fe68d4fab3cd84952d21e2d1faf2fadaf \
+            -i /data/sync-paths.mmd -o /output/sync-paths.svg -b '#f6f8f4'
+      - name: Publish SVG to diagram-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=diagram-assets
+          repo="repos/$GITHUB_REPOSITORY"
+          ref=$(gh api "$repo/git/matching-refs/heads/$branch" --jq ".[] | select(.ref == \"refs/heads/$branch\") | .ref")
+          if [[ -z "$ref" ]]; then
+            gh api --method POST "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$GITHUB_SHA" --silent
+          fi
+          previous=$(gh api "$repo/contents?ref=$branch" --jq '.[] | select(.name == "sync-paths.svg") | .sha')
+          jq -Rs --arg branch "$branch" --arg previous "$previous" '
+            {branch: $branch, message: "Render Vendored sync diagram", content: (. | @base64)}
+            + if $previous == "" then {} else {sha: $previous} end
+          ' "$RUNNER_TEMP/diagram/sync-paths.svg" |
+            gh api --method PUT "$repo/contents/sync-paths.svg" --input - --silent

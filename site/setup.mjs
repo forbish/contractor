@@ -221,19 +221,31 @@ export function renovateTargets(manifest) {
     .flatMap(vendor => vendor.files.map(file => file.target));
 }
 
-export function withCliCopy(manifest, settings, cliRef) {
-  if (settings.mode === 'self-hosted' && settings.commitCli) {
-    const entry = vendorEntry({
-      sourceType: 'github-ref-files', repository: 'forbish/vendored', ref: 'main',
-      commit: cliRef, source: 'tools/sync-vendored.py', target: cliTarget, executable: true,
-    });
-    const existing = manifest.vendors.find(vendor => vendor.files.some(file =>
-      isCliDestination(file.target) && file.source === entry.files[0].source
-    ) && sameSource(vendor, { ...entry, currentDigest: vendor.currentDigest }) &&
-      /^[a-f\d]{40}$/i.test(vendor.currentDigest));
-    if (!existing) return mergeVendor(manifest, entry);
+export function withCliCopy(manifest, settings, cliTag) {
+  if (settings.mode !== 'self-hosted' || !settings.commitCli) return manifest;
+  const entry = vendorEntry({
+    sourceType: 'github-tagged-files', repository: 'forbish/vendored', tag: cliTag,
+    source: 'tools/sync-vendored.py', target: cliTarget, executable: true,
+  });
+  entry.datasource = 'github-releases';
+  const existing = manifest.vendors.find(vendor => vendor.fetch.repo === entry.fetch.repo &&
+    vendor.files.some(file => isCliDestination(file.target) && file.source === entry.files[0].source));
+  if (!existing) return mergeVendor(manifest, entry);
+  if (existing.fetch.type === entry.fetch.type && existing.datasource === entry.datasource) return manifest;
+  if (existing.fetch.type !== 'github-ref-files' ||
+      existing.datasource !== 'git-refs' || existing.currentValue !== 'main') {
+    return mergeVendor(manifest, entry);
   }
-  return manifest;
+
+  const cli = existing.files.find(file => isCliDestination(file.target));
+  const released = { ...entry, files: [cli] };
+  if (existing.files.length === 1) {
+    return { ...manifest, vendors: manifest.vendors.map(vendor => vendor === existing
+      ? { ...released, id: existing.id } : vendor) };
+  }
+  const vendors = manifest.vendors.map(vendor => vendor === existing
+    ? { ...vendor, files: vendor.files.filter(file => file !== cli) } : vendor);
+  return mergeVendor({ ...manifest, vendors }, released);
 }
 
 export function generateFiles(settings, templates, manifest = addFile({ vendors: [] }, settings)) {
@@ -241,7 +253,7 @@ export function generateFiles(settings, templates, manifest = addFile({ vendors:
   if (!gitRef(branch)) {
     reject('branch', 'Enter the default Git branch, such as main or release/stable.');
   }
-  manifest = withCliCopy(manifest, settings, templates.cliRef);
+  manifest = withCliCopy(manifest, settings, templates.cliTag);
 
   const files = {
     'vendored.json': json({ $schema: templates.manifestSchema, ...manifest }),

@@ -1,4 +1,4 @@
-"""Build the static setup wizard with the current installer and Renovate templates."""
+"""Build the setup wizard and user manual for GitHub Pages."""
 
 import argparse
 import json
@@ -26,7 +26,7 @@ def main() -> None:
     templates = {
         "manifestSchema": json.loads(installer["STARTER_MANIFEST"])["$schema"],
         "drift": drift,
-        "cliRef": cli_ref,
+        "cliTag": installer["VENDORED_RELEASE_TAG"],
         "cliUrl": f"https://raw.githubusercontent.com/forbish/vendored/{cli_ref}/tools/sync-vendored.py",
         "hosted": installer["BOOTSTRAP_RENOVATE"],
         "selfHosted": json.loads((examples / "renovate.json5").read_text(encoding="utf-8")),
@@ -38,6 +38,7 @@ def main() -> None:
     site = root / "site"
     html = (site / "index.html").read_text(encoding="utf-8")
     styles = (site / "style.css").read_text(encoding="utf-8")
+    style_tag = f"<style>\n{styles}</style>"
     setup = (site / "setup.mjs").read_text(encoding="utf-8")
     app = (site / "app.mjs").read_text(encoding="utf-8")
     setup_import, _, app_body = app.partition("\n")
@@ -49,10 +50,14 @@ def main() -> None:
         f'<script type="application/json" id="wizard-templates">{data}</script>\n'
         f'<script type="module">\n{setup}\n{app_body}</script>'
     )
-    html = html.replace("<!-- wizard-styles -->", f"<style>\n{styles}</style>")
+    html = html.replace("<!-- wizard-styles -->", style_tag)
     html = html.replace("<!-- wizard-app -->", scripts)
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "index.html").write_text(html, encoding="utf-8")
+    guide = (site / "guide.html").read_text(encoding="utf-8")
+    (args.output / "guide.html").write_text(
+        guide.replace("<!-- wizard-styles -->", style_tag), encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

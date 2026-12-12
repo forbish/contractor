@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -23,6 +24,7 @@ def test_installer_requires_opt_in_to_replace_an_existing_script(tmp_path, monke
     existing.write_text("project script\n", encoding="utf-8")
     fake_command(tools, "curl", """printf '#!/usr/bin/env python3\\nprint("Vendored")\\n'\n""")
     monkeypatch.setenv("PATH", str(tools) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setenv("VENDORED_REF", "fixture")
     monkeypatch.delenv("VENDORED_REPLACE", raising=False)
     command = ["sh", str(ROOT / "install.sh")]
     result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
@@ -32,6 +34,32 @@ def test_installer_requires_opt_in_to_replace_an_existing_script(tmp_path, monke
     monkeypatch.setenv("VENDORED_REPLACE", "1")
     subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
     assert existing.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
+
+
+def test_installer_pins_release_cli_and_scaffolds_matching_action(tmp_path, monkeypatch):
+    release = "4462537ebb8f24327fae7b78a9b40d0bc68796d6"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    cli = (ROOT / "tools/sync-vendored.py").read_text(encoding="utf-8")
+    (tmp_path / "release-cli").write_text(re.sub(
+        r'^VENDORED_ACTION_REF = "[0-9a-f]{40}"$',
+        'VENDORED_ACTION_REF = "ed140f4701cdd58eed93791c2e07ba3fe3d31efa"',
+        cli,
+        flags=re.MULTILINE,
+    ), encoding="utf-8")
+    fake_command(bin_dir, "curl", """printf '%s\\n' "$2" > requested-url\ncat release-cli\n""")
+    monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ["PATH"])
+    monkeypatch.delenv("VENDORED_REF", raising=False)
+    command = ["sh", str(ROOT / "install.sh")]
+    subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
+    assert (tmp_path / "requested-url").read_text().strip() == (
+        f"https://raw.githubusercontent.com/forbish/vendored/{release}/tools/sync-vendored.py"
+    )
+    workflow = tmp_path / ".github/workflows/vendored-sync.yml"
+    assert f"uses: forbish/vendored@{release}" in workflow.read_text()
+    workflow.write_text("existing workflow\n")
+    subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
+    assert workflow.read_text() == "existing workflow\n"
 
 
 @pytest.mark.parametrize("with_bundle", [False, True])

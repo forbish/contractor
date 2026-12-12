@@ -59,6 +59,7 @@ const modeInstructions = {
   manual: {
     files: 'Use the manifest and drift check shown in Preview.',
     help: 'Run sync yourself when an upstream changes. Update GitHub pins first, and review any changes to direct URL files and their checksums.',
+    section: 'manual-sync',
   },
   hosted: {
     files: 'Merge the generated Renovate preset into your existing Renovate config or add the config if it is missing.',
@@ -164,13 +165,11 @@ function render() {
   syncHelp.textContent = 'From the repo root, run this one-off sync with Python 3.10 or newer. It uses the same pinned CLI as the Action.';
   syncCommand.textContent = temporarySync;
   help.textContent = instructions.help;
-  if (instructions.section) {
-    helpLink.hash = instructions.section;
-    help.append(' ', helpLink);
-  }
+  helpLink.hash = instructions.section;
+  help.append(' ', helpLink);
   files.replaceChildren();
   try {
-    renderManifestTable(withCliCopy(manifest, settings, templates.cliRef));
+    renderManifestTable(withCliCopy(manifest, settings, templates.cliTag));
     if (!manifestEdited && !settings.commitCli) throw new Error('Add a file or import your manifest to generate setup files.');
     generated = generateFiles(settings, templates, manifest);
   } catch (error) {

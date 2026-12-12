@@ -708,7 +708,8 @@ RENOVATE_CONFIG_LOCATIONS = (
     ".renovaterc.json5",
 )
 
-VENDORED_ACTION_REF = "ed140f4701cdd58eed93791c2e07ba3fe3d31efa"
+VENDORED_RELEASE_TAG = "v1.0.0"
+VENDORED_ACTION_REF = "4462537ebb8f24327fae7b78a9b40d0bc68796d6"
 BOOTSTRAP_WORKFLOW = """name: vendored-sync-check
 
 on:

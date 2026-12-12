@@ -1,89 +1,37 @@
 # Vendored
 
-Vendored extends Renovate to track external files in your Git repository, including configs, scripts, schemas, and release assets. Declare each source and destination in `vendored.json`. The sync tool copies the pinned bytes and checks for drift. Renovate can propose new GitHub pins, and a self-hosted runner can refresh the files in the same PR. The sync tool also supports direct URLs with pinned checksums.
+A Renovate extension that keeps files from third-party vendors up to date in your repository. Renovate finds new versions, and Vendored copies the pinned files into Git and checks them for drift.
+
+[![CI](https://github.com/forbish/vendored/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/forbish/vendored/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/forbish/vendored)](https://github.com/forbish/vendored/releases/latest)
+[![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[Setup wizard](https://forbish.github.io/vendored/) · [User manual](https://forbish.github.io/vendored/guide.html) · [Developer guide](DEVELOPERS.md)
+
+## Supported scenarios
+
+| Scenario                                                     | How it works                                                                                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Track a named GitHub release asset without a package manager | Renovate tracks the release version. Vendored copies the named asset.                                                                |
+| Track a file in GitHub source code                           | Vendored copies the exact repository path at a tag or a pinned commit. Renovate can track the tag or follow a Git ref by commit SHA. |
+| Refresh a file at a fixed URL                                | Run sync to fetch the file and record its SHA-256. The CI drift check compares your local copy with the stored digest.               |
 
 ## Quick start
 
-Use the [setup wizard](https://forbish.github.io/vendored/) to build a manifest from GitHub tags, commits, release assets, or direct URLs. You can import an existing `vendored.json` to add files while preserving its entries. The generated CI workflow checks for drift using the [Vendored Action](action.yml) pinned to a commit. The Action supplies the Python CLI on the runner, so the consumer can commit just the manifest, workflow, and vendored files. For automatic update PRs, enable hosted or self-hosted Renovate in the consumer repository.
+1. Open the [setup wizard](https://forbish.github.io/vendored/) and select what to copy, where it belongs, and how to handle updates.
+2. Add the generated files to your repo. Import an existing `vendored.json` first, and merge generated Renovate settings into any existing config.
+3. Run the wizard’s first-sync command, review the diff, and commit the manifest, vendored files, and drift workflow.
 
-The Renovate preset tracks the root `vendored.json`. Tags that the wizard cannot map to a supported versioning scheme are marked for manual updates.
-
-### Local CLI
-
-The wizard gives you a one-off sync command that downloads the same CLI version used by CI. For repeated local syncs, choose the wizard's tracked CLI copy in self-hosted mode or run the installer from the repository root with Python 3.10 or newer:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/forbish/vendored/main/install.sh | sh
-```
-
-The installer writes the sync script, an empty manifest, and the Action-based drift workflow. It creates a Renovate config if one is missing and gives wiring instructions for existing configs it cannot safely edit. If your default branch has a different name, change `main` in the drift workflow's push filter. To refresh a different installed copy, review the existing file and rerun the installer with `VENDORED_REPLACE=1` set for `sh`.
-
-Put this example in `vendored.json`. It copies the license from a tagged GitHub repository into `vendor/`.
-
-```json
-{
-  "$schema": "https://raw.githubusercontent.com/forbish/vendored/main/schemas/vendored.schema.json",
-  "vendors": [
-    {
-      "id": "checkout-license",
-      "datasource": "github-releases",
-      "depName": "actions/checkout",
-      "versioning": "semver",
-      "currentValue": "v7.0.1",
-      "fetch": { "type": "github-tagged-files", "repo": "actions/checkout" },
-      "files": [{ "source": "LICENSE", "target": "vendor/checkout-LICENSE" }]
-    }
-  ]
-}
-```
-
-Run `python3 tools/sync-vendored.py --id checkout-license`. Sync creates the file and its parent directories and records the digest. Run `python3 tools/sync-vendored.py --check`, then commit the manifest and the fetched file together. The [manifest schema](schemas/vendored.schema.json) describes the fields for other source types.
-
-| Fetch type | Upstream reference |
-| --- | --- |
-| `github-tagged-files` | Files at a GitHub tag |
-| `github-ref-files` | Files at a pinned Git commit |
-| `github-release-asset` | A named GitHub release asset |
-| `url-files` | URLs with SHA-256 digests in the manifest |
-
-```sh
-python3 tools/sync-vendored.py         # Sync all entries
-python3 tools/sync-vendored.py --check # Check local files against stored digests
-python3 tools/sync-vendored.py --help  # Selectors, alternate manifests, and setup commands
-```
-
-`--check` verifies URL files against their stored digests. For GitHub sources it skips the network only when the stored digest was recorded for the current download URL. Older manifests and changed pins are verified upstream. Run sync to record refreshed digests and their source URLs before committing an upstream change. For authenticated GitHub requests, set `GITHUB_TOKEN`, `RENOVATE_TOKEN`, or `GH_TOKEN`. Use a POSIX filesystem for targets with `executable: true`. On Windows, run sync and Git from WSL with the checkout on the Linux filesystem.
+For a terminal-only setup, see the [manual setup guide](https://forbish.github.io/vendored/guide.html#manual-setup). The [manifest schema](schemas/vendored.schema.json) provides editor validation.
 
 ## Renovate
 
-### Hosted Renovate
+| Mode                                                                                       | Who refreshes the files                                                                           |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| [Hosted Renovate](https://forbish.github.io/vendored/guide.html#hosted-renovate)           | Renovate opens a PR with the new pin. You run sync on that branch and commit the refreshed files. |
+| [Self-hosted Renovate](https://forbish.github.io/vendored/guide.html#self-hosted-renovate) | Your runner syncs the files and digests into the same PR.                                         |
+| [Manual](https://forbish.github.io/vendored/guide.html#manual-sync)                        | You choose when to update the pin or refresh the URL and run sync yourself.                       |
 
-Install the [Mend Renovate app](https://github.com/apps/renovate) and keep `"github>forbish/vendored"` in your repo config's `extends` array. The [preset](default.json) lets Renovate propose new pins. When it opens a PR, check out the PR branch and use the wizard's one-off sync command or run `python3 tools/sync-vendored.py --id <id>` with an installed CLI. Commit the updated files and digests before merging. The standard hosted app restricts custom sync commands. If an older installer added a Vendored `postUpgradeTasks` rule, remove that rule when using the standard hosted app. [Mend hosted command policy](https://docs.renovatebot.com/mend-hosted/faq/#how-can-i-run-arbitrary-commands-through-postupgradetasks)
+[![How tracked sources become vendored files in a Renovate pull request](https://raw.githubusercontent.com/forbish/vendored/diagram-assets/sync-paths.svg)](docs/sync-paths.mmd)
 
-### Self-hosted Renovate
-
-Use this path if you want the files and digests in Renovate’s initial PR. Run one Renovate instance per repo to avoid competing update PRs.
-
-The example workflow downloads a commit-pinned CLI and mounts it read-only at `/usr/local/bin/sync-vendored` inside the Renovate container. The published wizard uses the same Vendored commit for that download, the drift Action, and the initial tracked CLI copy. If you host Renovate separately, install the pinned CLI at that path in its execution environment.
-
-1. Merge the [repo config example](examples/renovate.json5) into the existing Renovate config. Its `fileFilters` cover `vendored.json` and `vendor/**`. List any targets elsewhere explicitly.
-2. Add or merge the [runner config](examples/renovate-runner.json) at `.github/renovate-runner.json` and the wizard's workflow at `.github/workflows/renovate.yml`. For manual setup, copy the [workflow template](examples/renovate-workflow.yml.in) and replace `VENDORED_CLI_REF` with the Vendored Action's pinned commit. If migrating an existing setup, replace the old checkout-script command and its allowlist entry together.
-3. Set `RENOVATE_TOKEN` as an Actions secret using a bot credential scoped to this repo with permission to read issues, write branches, and open PRs. Run the **Renovate** workflow and check that its PR includes the pin, digests, and synced files. If your repo requires signed commits, use the GitHub App setup with `platformCommit` enabled. [Renovate Action authentication](https://github.com/renovatebot/github-action#example-with-github-app)
-
-Select **Track a CLI copy for local use** in the wizard to add `vendor/vendored/sync-vendored.py` to the manifest. The first sync creates it. Renovate tracks the upstream `main` commit and refreshes the copy in its PRs. Run it locally with `python3 vendor/vendored/sync-vendored.py --root .`. The workflow's runner pin is maintained separately.
-
-This repo uses the same sync tool to track the [Renovate schema](.github/renovate-schema.json) beside its own [bot config](.github/renovate.json5).
-
-## Verify release downloads
-
-```sh
-tools/verify-release-artifacts.sh --dir <download-dir> --tag vX.Y.Z
-```
-
-The verifier checks the Cosign bundle for `checksums.txt`, the hashes of both archives and the SBOM, and GitHub’s provenance attestation. Install `cosign` and `gh` to run it.
-
-## Tests
-
-```sh
-python3 -m pytest tests/
-```
+[Mermaid source](docs/sync-paths.mmd) · [Full-size SVG](https://raw.githubusercontent.com/forbish/vendored/diagram-assets/sync-paths.svg)

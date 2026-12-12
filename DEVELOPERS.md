@@ -1,0 +1,42 @@
+# Developing Vendored
+
+## Project layout
+
+| Path                                                                | Purpose                                                  |
+| ------------------------------------------------------------------- | -------------------------------------------------------- |
+| [`tools/sync-vendored.py`](tools/sync-vendored.py)                  | Python CLI, manifest validation, sync and drift checks   |
+| [`schemas/vendored.schema.json`](schemas/vendored.schema.json)      | Published manifest schema                                |
+| [`default.json`](default.json) and [`examples/`](examples/)         | Consumer-facing Renovate preset and self-hosted examples |
+| [`site/`](site/) and [`tools/build-pages.py`](tools/build-pages.py) | Wizard and user manual on GitHub Pages                   |
+| [`docs/sync-paths.mmd`](docs/sync-paths.mmd)                        | Mermaid source for the README diagram                    |
+
+## Run checks locally
+
+Use Python 3.10 or newer with pytest, Node.js, and ShellCheck. Run the Python tests on a POSIX filesystem to exercise the executable-bit behavior.
+
+```sh
+python3 -m pytest tests/ -q
+node --test tests/test_setup_wizard.mjs
+shellcheck install.sh tools/verify-release-artifacts.sh
+```
+
+The repository’s own `vendored.json` tracks the Renovate schema. Run `python3 tools/sync-vendored.py --check` to check the copy, or run sync explicitly to refresh it.
+
+Trunk is available for local linting. CI validates the Renovate configs with the version pinned in the CI workflow.
+
+## Preview the wizard and manual
+
+```sh
+python3 tools/build-pages.py /tmp/vendored-pages
+python3 -m http.server --directory /tmp/vendored-pages 8000
+```
+
+Open `http://localhost:8000/` for the wizard or `/guide.html` for the manual. The build uses the same stylesheet for both pages and bundles the wizard’s templates and JavaScript into its page.
+
+Edit the Mermaid source to change the README diagram. The [publish workflow](.github/workflows/diagram.yml) renders it on changes to that file on `main` and publishes the SVG to `diagram-assets`.
+
+## Release maintenance
+
+Cut releases from tested `main` commits. The [release workflow](.github/workflows/release.yml) builds both archives and the SBOM, signs and attests the checksums, verifies them, then publishes the assets. See the [user manual](https://forbish.github.io/vendored/guide.html#verify-release) for verification of public downloads.
+
+When promoting a release as the setup default, update the release tag and pinned commit in `tools/sync-vendored.py` and the installer’s commit in `install.sh`. Keep the expected release values in the Pages and installer tests in sync.

@@ -15,8 +15,14 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
         command.extend(["--ref", published_ref])
     subprocess.run(command, check=True)
 
-    assert [path.name for path in tmp_path.iterdir()] == ["index.html"]
+    assert {path.name for path in tmp_path.iterdir()} == {"index.html", "guide.html"}
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
+    guide = (tmp_path / "guide.html").read_text(encoding="utf-8")
+    assert 'href="guide.html"' in html
+    assert 'href="./"' in guide
+    assert "<style>" in guide
+    for section in ("manual-setup", "hosted-renovate", "self-hosted-renovate", "verify-release"):
+        assert f'id="{section}"' in guide
     templates = re.search(r'<script type="application/json" id="wizard-templates">(.*?)</script>', html)
     assert templates is not None
     config = json.loads(templates[1])
@@ -25,9 +31,11 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert action_pin is not None
     if published_ref:
         assert action_pin[1] == published_ref
+    else:
+        assert action_pin[1] == "4462537ebb8f24327fae7b78a9b40d0bc68796d6"
+    assert config["cliTag"] == "v1.0.0"
     assert "tools/sync-vendored.py" not in config["drift"]
     assert config["cliUrl"].endswith(f"/{action_pin[1]}/tools/sync-vendored.py")
-    assert config["cliRef"] == action_pin[1]
     command = config["selfHosted"]["packageRules"][0]["postUpgradeTasks"]["commands"][0]
     assert command == "python3 /usr/local/bin/sync-vendored --root . --id={{{depName}}}"
     allowed, = json.loads(config["runner"])["allowedCommands"]

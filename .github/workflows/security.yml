@@ -26,8 +26,19 @@ jobs:
             - name: Dependency review
               uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
-    codeql:
+    codeql-scan:
+        name: CodeQL (${{ matrix.language }})
         runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - language: python
+                      category: ".github/workflows/security.yml:codeql"
+                    - language: javascript-typescript
+                      category: "/language:javascript-typescript"
+                    - language: actions
+                      category: "/language:actions"
         permissions:
             actions: read
             contents: read
@@ -35,20 +46,36 @@ jobs:
         timeout-minutes: 30
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
             - name: Initialize CodeQL
               uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4
               with:
-                  languages: python
-            - name: Autobuild
-              uses: github/codeql-action/autobuild@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+                  languages: ${{ matrix.language }}
+                  build-mode: none
             - name: Analyze
               uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+              with:
+                  category: ${{ matrix.category }}
+
+    codeql:
+        needs: codeql-scan
+        if: ${{ always() }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Require every CodeQL scan to pass
+              env:
+                  SCAN_RESULT: ${{ needs.codeql-scan.result }}
+              run: test "$SCAN_RESULT" = success
 
     pip-audit:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
             - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
               with:
                   python-version: "3.15"

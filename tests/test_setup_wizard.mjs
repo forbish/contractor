@@ -12,7 +12,7 @@ const input = {
 };
 const templates = {
   manifestSchema: 'https://example.com/vendored.schema.json',
-  cliRef: 'a'.repeat(40),
+  cliTag: 'v1.0.0',
   drift: 'branches: [main]\n',
   hosted: '{"extends":["github>forbish/vendored"]}\n',
   selfHosted: { packageRules: [{ postUpgradeTasks: { fileFilters: ['vendored.json', 'vendor/**'] } }] },
@@ -60,21 +60,40 @@ test('opts into tracking a CLI copy alongside a direct URL in self-hosted mode',
   assert.deepEqual(manifest.vendors[1], {
     id: 'forbish/vendored',
     depName: 'forbish/vendored',
-    fetch: { type: 'github-ref-files', repo: 'forbish/vendored' },
-    datasource: 'git-refs',
-    packageName: 'https://github.com/forbish/vendored',
-    versioning: 'git',
-    currentValue: 'main',
-    currentDigest: templates.cliRef,
+    fetch: { type: 'github-tagged-files', repo: 'forbish/vendored' },
+    datasource: 'github-releases',
+    versioning: 'semver',
+    currentValue: templates.cliTag,
     files: [{ source: 'tools/sync-vendored.py', target, executable: true }],
   });
   assert.deepEqual(JSON.parse(files['.github/renovate.json5']).packageRules[0].postUpgradeTasks.fileFilters,
     ['vendored.json', target]);
-  manifest.vendors[1].currentDigest = 'c'.repeat(40);
+  manifest.vendors[1].currentValue = 'v1.1.0';
   assert.deepEqual(JSON.parse(generateFiles(settings, templates, manifest)['vendored.json']), manifest);
   assert.equal(JSON.parse(generateFiles({ ...settings, mode: 'manual' }, templates)['vendored.json']).vendors.length, 1);
   const conflicting = addFile({ vendors: [] }, { ...input, target });
   assert.throws(() => generateFiles(settings, templates, conflicting), { field: 'target' });
+});
+
+test('changes an imported main-branch CLI copy to releases without moving other files', () => {
+  const settings = { ...input, mode: 'self-hosted', commitCli: 'on' };
+  const cli = { source: 'tools/sync-vendored.py', target: 'vendor/vendored/sync-vendored.py', executable: true };
+  const other = { source: 'README.md', target: 'vendor/vendored/README.md' };
+  const previous = {
+    id: 'vendored-cli', depName: 'forbish/vendored',
+    datasource: 'git-refs', versioning: 'git',
+    fetch: { type: 'github-ref-files', repo: 'forbish/vendored' },
+    currentValue: 'main', currentDigest: 'a'.repeat(40),
+    files: [cli, other],
+  };
+  const files = generateFiles(settings, templates, { vendors: [previous] });
+  const [original, tracked] = JSON.parse(files['vendored.json']).vendors;
+  assert.deepEqual(original, { ...previous, files: [other] });
+  assert.equal(tracked.currentValue, 'v1.0.0');
+  assert.equal(tracked.currentDigest, undefined);
+  assert.equal(tracked.datasource, 'github-releases');
+  assert.deepEqual(tracked.files, [cli]);
+  assert.deepEqual(previous.files, [cli, other]);
 });
 
 test('rejects invalid input before exposing files', () => {

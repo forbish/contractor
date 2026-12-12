@@ -43,6 +43,12 @@ main { width: min(1360px, calc(100% - 2.5rem)); margin: 1.65rem auto 2.5rem; }
 h1, h2, p { margin: 0; }
 h1 { font: inherit; }
 h2 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -.035em; }
+.manual { max-width: 76ch; }
+.manual h1 { font-size: 2rem; font-weight: 800; }
+.manual section { margin-block: 2rem; }
+.manual dt { font-weight: 700; }
+.manual dd { margin: 0 0 .75rem; }
+.manual p { margin-block: .65rem; }
 .intro { max-width: 76ch; color: var(--muted); margin: 0 0 1.65rem; font-size: 1.1rem; }
 .workspace, .apply { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .panel { padding: 1.25rem; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 13px; }
