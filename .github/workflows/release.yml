@@ -23,6 +23,14 @@ jobs:
                   persist-credentials: false
             - name: Verify tag points to reviewed history
               run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
+            - name: Verify the CLI version matches the tag
+              run: |
+                  actual=$(python3 tools/sync-vendored.py --version)
+                  expected="sync-vendored.py ${GITHUB_REF_NAME#v}"
+                  if [ "$actual" != "$expected" ]; then
+                      echo "Expected $expected but found $actual" >&2
+                      exit 1
+                  fi
 
     changelog:
         needs: reviewed-tag

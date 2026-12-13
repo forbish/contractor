@@ -41,7 +41,7 @@ Edit the Mermaid source to change the README diagram. The [publish workflow](.gi
 
 Cut releases from tested `main` commits. The [release workflow](.github/workflows/release.yml) builds both archives and the SBOM, signs and attests the checksums, verifies them, then publishes the assets. See the [user manual](https://forbish.github.io/vendored/guide.html#verify-release) for verification of public downloads.
 
-Prepare the release PR with `python3 scripts/release-changelog.py prepare --repository forbish/vendored --tag TAG --previous-tag PREVIOUS`. Review and commit the generated changelog, then confirm CI and security checks passed on the exact commit before tagging. The publisher requires a non-empty section matching the tag.
+Before preparing a release PR, set `__version__` in `tools/sync-vendored.py` to the release version and merge that change. Prepare the release PR with `python3 scripts/release-changelog.py prepare --repository forbish/vendored --tag TAG --previous-tag PREVIOUS`. Review and commit the generated changelog, then confirm CI and security checks passed on the exact commit before tagging. The publisher requires the CLI version and a non-empty changelog section to match the tag.
 
 After publication, verify the immutable release and exact asset list with `gh release verify`. Compare the downloaded archives and SBOM with the signed checksum manifest before promoting the release as the setup default. Run `python3 tools/promote-release.py TAG` to preview the installer and Pages pin changes from the verified release, or use `--json` to supply the proposed files to a PR writer. Submit them together in a follow-up PR. The tests check that the installer and wizard agree on the tag and commit.
 
