@@ -58,6 +58,11 @@
       "description": "Review dependencies of workflows that deploy or publish documentation",
       "matchFileNames": [".github/workflows/pages.yml", ".github/workflows/diagram.yml"],
       "automerge": false
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/workflows/release-changelog.yml"],
+      "enabled": false
     }
   ]
 }
