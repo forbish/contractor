@@ -72,7 +72,7 @@ jobs:
                   tools/verify-release-artifacts.sh --dir dist --repo "$GITHUB_REPOSITORY" \
                       --tag "$GITHUB_REF_NAME" --attestation-bundle "$ATTESTATION_BUNDLE"
             - name: Publish GitHub release
-              uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+              uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
               with:
                   generate_release_notes: true
                   fail_on_unmatched_files: true
