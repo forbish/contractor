@@ -29,11 +29,12 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert "branches: [main]" in config["drift"]
     action_pin = re.search(r"uses: forbish/vendored@([0-9a-f]{40})\b", config["drift"])
     assert action_pin is not None
-    if published_ref:
-        assert action_pin[1] == published_ref
-    else:
-        assert action_pin[1] == "4462537ebb8f24327fae7b78a9b40d0bc68796d6"
-    assert config["cliTag"] == "v1.0.0"
+    installer = (builder.parents[1] / "install.sh").read_text(encoding="utf-8")
+    release_tag = re.search(r'^RELEASE_TAG="([^"]+)"$', installer, re.M)
+    release_ref = re.search(r'^RELEASE_REF="([0-9a-f]{40})"$', installer, re.M)
+    assert release_tag is not None and release_ref is not None
+    assert action_pin[1] == (published_ref or release_ref[1])
+    assert config["cliTag"] == release_tag[1]
     assert "tools/sync-vendored.py" not in config["drift"]
     assert config["cliUrl"].endswith(f"/{action_pin[1]}/tools/sync-vendored.py")
     command = config["selfHosted"]["packageRules"][0]["postUpgradeTasks"]["commands"][0]

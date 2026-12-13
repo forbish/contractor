@@ -1,0 +1,28 @@
+name: Verify release changelog
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      changelog:
+        default: CHANGELOG.md
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tagged changelog
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          CHANGELOG_PATH: ${{ inputs.changelog }}
+        run: python3 scripts/release-changelog.py check --tag "$RELEASE_TAG" --changelog "$CHANGELOG_PATH"

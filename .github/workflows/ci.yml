@@ -30,9 +30,8 @@ jobs:
         run: python3 -m pytest tests/ -q
       - name: Prepare a consumer checkout without the CLI
         run: |
-          mkdir -p "$RUNNER_TEMP/vendored-consumer/.github"
-          cp vendored.json "$RUNNER_TEMP/vendored-consumer/"
-          cp .github/renovate-schema.json "$RUNNER_TEMP/vendored-consumer/.github/"
+          mkdir -p "$RUNNER_TEMP/vendored-consumer"
+          cp --parents vendored.json .github/renovate-schema.json .github/workflows/release-changelog.yml scripts/release-changelog.py "$RUNNER_TEMP/vendored-consumer/"
       - name: Verify the consumer's vendored files
         uses: ./
         with:

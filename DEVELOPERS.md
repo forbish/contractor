@@ -41,6 +41,12 @@ Edit the Mermaid source to change the README diagram. The [publish workflow](.gi
 
 Cut releases from tested `main` commits. The [release workflow](.github/workflows/release.yml) builds both archives and the SBOM, signs and attests the checksums, verifies them, then publishes the assets. See the [user manual](https://forbish.github.io/vendored/guide.html#verify-release) for verification of public downloads.
 
-Before creating the tag, move the applicable Unreleased entries into the numbered changelog section and confirm CI and security checks passed on the exact commit. Preview the generated GitHub notes against the previous tag. Review publishing workflow updates separately.
+Prepare the release PR with `python3 scripts/release-changelog.py prepare --repository forbish/vendored --tag TAG --previous-tag PREVIOUS`. Review and commit the generated changelog, then confirm CI and security checks passed on the exact commit before tagging. The publisher requires a non-empty section matching the tag.
 
-After publication, verify the immutable release and exact asset list with `gh release verify`. Compare the downloaded archives and SBOM with the signed checksum manifest before promoting the release as the setup default. Update the release tag and pinned commit in `tools/sync-vendored.py` and `install.sh` in a follow-up PR. Keep the expected values in the Pages and installer tests in sync.
+After publication, verify the immutable release and exact asset list with `gh release verify`. Compare the downloaded archives and SBOM with the signed checksum manifest before promoting the release as the setup default. Run `python3 tools/promote-release.py TAG` to preview the installer and Pages pin changes from the verified release, or use `--json` to supply the proposed files to a PR writer. Submit them together in a follow-up PR. The tests check that the installer and wizard agree on the tag and commit.
+
+### Release automation
+
+Run **Release automation** on main with operation **prepare** and the chosen stable tag. It opens one changelog PR. Review and merge that PR normally. When enabled, the automation accepts the exact merge of a release PR created by the scoped App and creates the protected tag only after both CI and security checks pass on that commit. The tag workflow publishes as usual. Its success dispatches verified promotion back on main, where an installer and Pages pin PR gets native auto-merge after CI.
+
+The release-automation environment is limited to main and stores the App client ID and private key. Use a repository-scoped App with Contents and Pull requests write, Checks read, and bypass on the tag creation rule only. Keep RELEASE_AUTOMATION_ENABLED set to false until the owner confirms a release. Preparing a PR does not publish it; if the switch is off, a merged PR does not produce a tag. Re-run the successful CI or security workflow on the release PR merge commit after turning it on if needed.

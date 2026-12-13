@@ -118,9 +118,16 @@ os.fdopen = short_write
     assert target.read_bytes() == b"#!/usr/bin/env python3\nprint(42)\n"
 
 
-@pytest.mark.parametrize("requested_ref", [None, "v1.0.0", "refs/tags/v1.0.0"])
-def test_installer_pins_release_cli_and_scaffolds_matching_action(tmp_path, monkeypatch, requested_ref):
-    release = "4462537ebb8f24327fae7b78a9b40d0bc68796d6"
+@pytest.mark.parametrize("ref_form", [None, "tag", "qualified"])
+def test_installer_pins_release_cli_and_scaffolds_matching_action(tmp_path, monkeypatch, ref_form):
+    installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+    tag_match = re.search(r'^RELEASE_TAG="([^"]+)"$', installer, re.M)
+    ref_match = re.search(r'^RELEASE_REF="([0-9a-f]{40})"$', installer, re.M)
+    assert tag_match is not None and ref_match is not None
+    release = ref_match[1]
+    requested_ref = None
+    if ref_form:
+        requested_ref = tag_match[1] if ref_form == "tag" else f"refs/tags/{tag_match[1]}"
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     cli = (ROOT / "tools/sync-vendored.py").read_text(encoding="utf-8")

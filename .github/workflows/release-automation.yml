@@ -1,0 +1,85 @@
+name: Release automation
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [prepare, promote]
+        required: true
+      tag:
+        description: Stable tag such as v1.2.3
+        type: string
+        required: true
+  workflow_run:
+    workflows: [ci, security]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-pr:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      (inputs.operation == 'prepare' || vars.RELEASE_AUTOMATION_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-automation
+    concurrency:
+      group: release-pr-${{ inputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: publisher
+        with:
+          client-id: ${{ vars.RELEASE_AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open a reviewed release or promotion PR
+        env:
+          GH_TOKEN: ${{ steps.publisher.outputs.token }}
+          RELEASE_APP_SLUG: ${{ steps.publisher.outputs.app-slug }}
+          RELEASE_OPERATION: ${{ inputs.operation }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 tools/release-automation.py "$RELEASE_OPERATION" "$RELEASE_TAG"
+
+  tag:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      vars.RELEASE_AUTOMATION_ENABLED == 'true' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-automation
+    concurrency:
+      group: release-tag-${{ github.event.workflow_run.head_sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: publisher
+        with:
+          client-id: ${{ vars.RELEASE_AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-checks: read
+          permission-pull-requests: read
+      - name: Tag an approved release PR after final checks
+        env:
+          GH_TOKEN: ${{ steps.publisher.outputs.token }}
+          RELEASE_APP_SLUG: ${{ steps.publisher.outputs.app-slug }}
+          RELEASE_EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 tools/release-automation.py tag

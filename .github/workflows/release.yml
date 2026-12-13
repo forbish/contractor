@@ -24,8 +24,14 @@ jobs:
             - name: Verify tag points to reviewed history
               run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
 
-    verify:
+    changelog:
         needs: reviewed-tag
+        uses: ./.github/workflows/release-changelog.yml
+        with:
+            tag: ${{ github.ref_name }}
+
+    verify:
+        needs: changelog
         uses: ./.github/workflows/ci.yml
 
     package:
@@ -82,3 +88,17 @@ jobs:
                       dist/checksums.txt
                       dist/checksums.txt.sigstore.json
                       dist/sbom.spdx.json
+
+    promote:
+        if: vars.RELEASE_AUTOMATION_ENABLED == 'true'
+        needs: package
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            actions: write
+        steps:
+            - name: Request verified default promotion on main
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_TAG: ${{ github.ref_name }}
+              run: gh workflow run release-automation.yml --repo "$GITHUB_REPOSITORY" --ref main -f operation=promote -f "tag=$RELEASE_TAG"
