@@ -1,0 +1,46 @@
+name: Verify existing release checks
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      profile:
+        required: true
+        type: string
+      checks:
+        required: true
+        type: string
+      app-id:
+        default: 15368
+        type: number
+      wait-seconds:
+        default: 0
+        type: number
+
+permissions:
+  contents: read
+  checks: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the release metadata and checks for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_PROFILE: ${{ inputs.profile }}
+          RELEASE_CHECKS: ${{ inputs.checks }}
+          RELEASE_CHECK_APP: ${{ inputs.app-id }}
+          RELEASE_WAIT_SECONDS: ${{ inputs.wait-seconds }}
+        run: >-
+          python3 scripts/release-gate.py --tag "$RELEASE_TAG" --profile "$RELEASE_PROFILE"
+          --repository "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
+          --checks "$RELEASE_CHECKS" --app-id "$RELEASE_CHECK_APP" --wait-seconds "$RELEASE_WAIT_SECONDS"

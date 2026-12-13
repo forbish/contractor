@@ -34,34 +34,16 @@
       "allowedVersions": "3.10.x"
     },
     {
-      "description": "Automerge routine updates to tools exercised by PR checks",
-      "matchPackageNames": [
-        "actions/checkout",
-        "actions/setup-node",
-        "actions/setup-python",
-        "actions/dependency-review-action",
-        "github/codeql-action",
-        "pip",
-        "pip-audit",
-        "pytest"
-      ],
-      "matchUpdateTypes": ["digest", "patch", "minor"],
+      "description": "Automerge eligible dependency updates through protected PR checks",
+      "matchUpdateTypes": ["digest", "pinDigest", "patch", "minor"],
       "automerge": true
     },
     {
-      "matchFileNames": [".github/workflows/release.yml"],
-      "groupName": "Publishing workflow dependencies",
-      "groupSlug": "publishing-workflow-dependencies",
-      "automerge": false
-    },
-    {
-      "description": "Review dependencies of workflows that deploy or publish documentation",
-      "matchFileNames": [".github/workflows/pages.yml", ".github/workflows/diagram.yml"],
-      "automerge": false
-    },
-    {
       "matchManagers": ["github-actions"],
-      "matchFileNames": [".github/workflows/release-changelog.yml"],
+      "matchFileNames": [
+        ".github/workflows/release-changelog.yml",
+        ".github/workflows/release-gate.yml"
+      ],
       "enabled": false
     }
   ]

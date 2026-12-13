@@ -29,9 +29,13 @@ jobs:
       - name: Run tests
         run: python3 -m pytest tests/ -q
       - name: Prepare a consumer checkout without the CLI
+        shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/vendored-consumer"
-          cp --parents vendored.json .github/renovate-schema.json .github/workflows/release-changelog.yml scripts/release-changelog.py "$RUNNER_TEMP/vendored-consumer/"
+          consumer="$RUNNER_TEMP/vendored-consumer"
+          mkdir -p "$consumer"
+          cp vendored.json "$consumer/"
+          jq -j '.vendors[].files[] | .target, "\u0000"' vendored.json |
+            xargs -0 -r cp --parents --preserve=mode -t "$consumer" --
       - name: Verify the consumer's vendored files
         uses: ./
         with:
@@ -62,4 +66,15 @@ jobs:
           npx --yes --package renovate@43.214.2 renovate-config-validator --strict --no-global .github/renovate.json5 default.json examples/renovate.json5
           npx --yes --package renovate@43.214.2 renovate-config-validator --strict examples/renovate-runner.json
       - name: Lint shell scripts
-        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck@sha256:bb596a0d169b85ddd81d8b6d3a2ff6d5baf5fca10b97f575ebc647c3dff62b3d install.sh tools/verify-release-artifacts.sh
+        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck@sha256:bb596a0d169b85ddd81d8b6d3a2ff6d5baf5fca10b97f575ebc647c3dff62b3d install.sh tools/build-release-archives.sh tools/verify-release-artifacts.sh
+
+  build-archives:
+    needs: [test, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build and verify source archives
+        run: bash tools/build-release-archives.sh "$RUNNER_TEMP/vendored-build" "$GITHUB_SHA"

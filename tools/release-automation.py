@@ -1,14 +1,12 @@
-"""Open approved release PRs, tag verified merges, and promote published pins."""
+"""Reconcile green main commits, tag verified release PRs, and promote published pins."""
 
 import argparse
-import base64
 import json
 import os
 import re
 import runpy
 import subprocess
 from pathlib import Path
-from urllib.parse import quote
 
 
 REPO = "forbish/vendored"
@@ -17,6 +15,8 @@ TAG = r"v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
 MAIN = f"repos/{REPO}"
 ACTION_APP_ID = 15368
 CHANGELOG = "CHANGELOG.md"
+CLI = "tools/sync-vendored.py"
+REQUIRED_CHECKS = ["test", "lint", "build-archives", "codeql", "pip-audit"]
 
 
 def gh(*args, payload=None):
@@ -44,114 +44,218 @@ def pr_files(number):
     return {item["filename"] for item in api(f"{MAIN}/pulls/{number}/files?per_page=100")}
 
 
+def git(*args):
+    return subprocess.check_output(["git", "-C", str(ROOT), *args], encoding="utf-8")
+
+
+def checkout_file(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def release_helper(name):
+    return runpy.run_path(str(ROOT / "scripts" / name))
+
+
 def put_pr(branch, title, description, files, app, automerge=False):
     if not files:
         print("No change required.")
         return
-    base = checkout_sha()
-    if main_sha() != base:
-        raise ValueError("main advanced after checkout; use a fresh dispatch")
-    existing = api(f"{MAIN}/pulls?state=open&base=main&head={quote('forbish:' + branch)}")
-    if existing:
-        if len(existing) != 1 or existing[0]["user"]["login"] != app or pr_files(existing[0]["number"]) != files.keys():
-            raise ValueError(f"unexpected existing PR for {branch}")
-        number = existing[0]["number"]
-        for path, expected in files.items():
-            blob = api(f"{MAIN}/contents/{path}?ref={existing[0]['head']['sha']}")
-            if base64.b64decode(blob["content"]).decode() != expected:
-                raise ValueError(f"existing PR #{number} needs review before regeneration")
-    else:
-        refs = api(f"{MAIN}/git/matching-refs/heads/{branch}")
-        match = next((item for item in refs if item["ref"] == f"refs/heads/{branch}"), None)
-        if match and match["object"]["sha"] != base:
-            raise ValueError(f"branch {branch} contains work without an open PR; review it before retrying")
-        if not match:
-            api(f"{MAIN}/git/refs", {"ref": f"refs/heads/{branch}", "sha": base})
-        additions = [
-            {"path": path, "contents": base64.b64encode(text.encode()).decode()}
-            for path, text in files.items()
-        ]
-        query = "mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}"
-        change = {
-            "branch": {"repositoryNameWithOwner": REPO, "branchName": branch},
-            "expectedHeadOid": base,
-            "message": {"headline": title},
-            "fileChanges": {"additions": additions},
-        }
-        result = api("graphql", {"query": query, "variables": {"input": change}})
-        if not result.get("data", {}).get("createCommitOnBranch"):
-            raise ValueError("GitHub did not create the proposed commit")
-        created = api(f"{MAIN}/pulls", {"title": title, "body": description, "head": branch, "base": "main"})
-        number = created["number"]
-
-    if automerge:
-        current = api(f"{MAIN}/pulls/{number}")
-        if current["user"]["login"] != app or pr_files(number) != files.keys():
-            raise ValueError("refusing to automate a changed promotion PR")
-        gh("pr", "merge", str(number), "-R", REPO, "--auto", "--squash", "--match-head-commit", current["head"]["sha"])
-    print(f"https://github.com/{REPO}/pull/{number}")
+    writer = release_helper("open-pages-pin-pr.py")
+    writer["open_generated_pr"](
+        REPO, "main", checkout_sha(), app.removesuffix("[bot]"), branch,
+        title, description, files, automerge,
+    )
 
 
-def prepare(tag, app):
-    contract = runpy.run_path(str(ROOT / "scripts/release-changelog.py"))
-    previous = api(f"{MAIN}/releases/latest")["tag_name"]
-    sha = checkout_sha()
+def version_tuple(tag):
+    if not re.fullmatch(TAG, tag):
+        raise ValueError(f"expected a stable release tag, got {tag!r}")
+    return tuple(map(int, tag[1:].split(".")))
+
+
+def cli_version(source):
+    versions = re.findall(r'^__version__ = "(.*)"$', source, re.M)
+    if len(versions) != 1:
+        raise ValueError("expected one CLI version declaration")
+    tag = f"v{versions[0]}"
+    version_tuple(tag)
+    return tag
+
+
+def latest_release():
+    release = api(f"{MAIN}/releases/latest")
+    tag = release["tag_name"]
+    version_tuple(tag)
+    if release["draft"] or release["prerelease"] or not release["immutable"]:
+        raise ValueError("expected the latest immutable stable release")
+    return tag
+
+
+def release_files(tag, previous, sha):
+    cli = checkout_file(CLI)
+    current = cli_version(cli)
+    if version_tuple(tag) < version_tuple(current):
+        raise ValueError("refusing to prepare a CLI version downgrade")
+    contract = release_helper("release-changelog.py")
+    changelog = checkout_file(CHANGELOG)
+    review = f"https://github.com/{REPO}/compare/{previous}...{sha}"
+    pending = f"- Include the changes through [{sha[:7]}]({review})."
+    if current == tag:
+        contract["check"](changelog, tag[1:])
+        return {CHANGELOG: refresh_notes(changelog, tag, sha, contract, pending)}
     notes = api(f"{MAIN}/releases/generate-notes", {
         "tag_name": tag, "target_commitish": sha, "previous_tag_name": previous,
         "configuration_file_path": ".github/release.yml",
     })["body"]
-    changelog = (ROOT / CHANGELOG).read_text(encoding="utf-8")
-    prepared = contract["prepare"](changelog, tag, previous, REPO, notes)
-    put_pr(f"release/{tag}", f"Prepare Vendored {tag}",
-           "Review the numbered changelog. The tested merge can create the protected tag when release automation is enabled.",
-           {CHANGELOG: prepared} if prepared != changelog else {}, app)
+    prepared = contract["prepare"](changelog, tag, previous, REPO, f"{pending}\n\n{notes}")
+    heading = next(h for h in contract["sections"](prepared) if h[1] == tag[1:])
+    prepared = prepared[:heading.end()] + f"\n\n{source_marker(sha)}" + prepared[heading.end():]
+    new_cli = re.sub(r'^__version__ = ".*"$', f'__version__ = "{tag[1:]}"', cli, count=1, flags=re.M)
+    return {CHANGELOG: prepared, CLI: new_cli}
+
+
+def source_marker(sha):
+    return f"<!-- vendored-release-source: {sha} -->"
+
+
+def refresh_notes(changelog, tag, sha, contract, pending):
+    headings = contract["sections"](changelog)
+    index = next(i for i, heading in enumerate(headings) if heading[1] == tag[1:])
+    start = headings[index].end()
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(changelog)
+    body = changelog[start:end]
+    markers = re.findall(r"(?m)^<!-- vendored-release-source: ([a-f0-9]{40}) -->$", body)
+    if len(markers) > 1:
+        raise ValueError("ambiguous release notes source")
+    if markers:
+        marker = source_marker(markers[0])
+        search = f"-S{marker}"
+        body = body.replace(marker, "", 1)
+    else:
+        search = "-G^## " + re.escape(f"[{tag[1:]}]")
+    introduced = git("log", "-1", "--first-parent", search, "--format=%H", sha, "--", CHANGELOG).strip()
+    if not re.fullmatch(r"[a-f0-9]{40}", introduced):
+        raise ValueError("could not identify the commit that prepared the numbered changelog")
+    entries = git("log", "--first-parent", "--reverse", "--format=%H%x09%s", f"{introduced}..{sha}").splitlines()
+    changes = [
+        f"- {subject} ([{commit[:7]}](https://github.com/{REPO}/commit/{commit}))."
+        for commit, _, subject in (entry.partition("\t") for entry in entries)
+    ]
+    additions = "\n".join([source_marker(sha), pending, *changes])
+    return f"{changelog[:start]}\n\n{additions}\n\n{body.strip()}\n\n{changelog[end:]}"
+
+
+
+def prepare(tag, app, automated=False):
+    sha = checkout_sha()
+    previous = latest_release()
+    if version_tuple(tag) <= version_tuple(previous):
+        raise ValueError("release version must advance past the latest published tag")
+    files = release_files(tag, previous, sha)
+    if main_sha() != sha or latest_release() != previous or existing_tag(tag):
+        raise ValueError("main or release state advanced while preparing the release")
+    branch = f"release-auto/{tag}/{sha}" if automated else f"release/{tag}"
+    put_pr(
+        branch, f"Prepare Vendored {tag}",
+        f"Prepare the numbered changelog and CLI version using checked main commit {sha}.",
+        files, app, automerge=automated,
+    )
+    if automated:
+        retire_preparations(tag, sha, app)
+
+
+def qualified_pr(pr, sha, app):
+    source = pr["head"].get("repo") or {}
+    return (
+        pr["merge_commit_sha"] == sha and pr.get("merged_at")
+        and pr["user"]["login"] == app and source.get("full_name") == REPO
+        and pr["base"]["ref"] == "main"
+    )
 
 
 def candidate(pr, sha, app):
-    match = re.fullmatch(rf"release/({TAG})", pr["head"]["ref"])
-    source = pr["head"].get("repo") or {}
-    if (
-        match and pr["merge_commit_sha"] == sha and pr.get("merged_at")
-        and pr["user"]["login"] == app and source.get("full_name") == REPO
-        and pr["base"]["ref"] == "main"
-    ):
+    ref = pr["head"]["ref"]
+    match = re.fullmatch(rf"release/({TAG})", ref) or re.fullmatch(rf"release-auto/({TAG})/[0-9a-f]{{40}}", ref)
+    if match and qualified_pr(pr, sha, app):
         return match[1]
     return None
 
 
-def verify_release_merge(app, event_sha):
-    sha = checkout_sha()
-    if sha != event_sha or sha != main_sha():
-        print("The verified commit is no longer current main.")
-        return
+def retire_preparations(tag, sha, app):
+    for pr in api(f"{MAIN}/pulls?state=open&base=main&per_page=100"):
+        match = re.fullmatch(rf"release-auto/{re.escape(tag)}/([0-9a-f]{{40}})", pr["head"]["ref"])
+        if not match or match[1] == sha or pr["user"]["login"] != app:
+            continue
+        if (pr["head"].get("repo") or {}).get("full_name") != REPO:
+            continue
+        head = api(f"{MAIN}/commits/{pr['head']['sha']}")
+        if (
+            (head.get("author") or {}).get("login") == app
+            and head["commit"]["verification"]["verified"]
+            and [parent["sha"] for parent in head["parents"]] == [match[1]]
+            and pr_files(pr["number"]) in ({CHANGELOG}, {CHANGELOG, CLI})
+        ):
+            gh("pr", "close", str(pr["number"]), "-R", REPO)
 
-    commits = api(f"{MAIN}/commits/{sha}/pulls?per_page=100")
-    releases = [(pr, candidate(pr, sha, app)) for pr in commits]
-    eligible = [(pr, tag) for pr, tag in releases if tag]
-    if not eligible:
-        print("No release preparation PR merged at this commit.")
-        return
-    if len(eligible) != 1 or pr_files(eligible[0][0]["number"]) != {CHANGELOG}:
-        raise ValueError("ambiguous release PR or unexpected file changes")
-    tag = eligible[0][1]
 
-    checks = api(f"{MAIN}/commits/{sha}/check-runs?per_page=100&filter=latest")["check_runs"]
-    expected = {"test", "lint", "codeql", "pip-audit"}
-    passed = {item["name"] for item in checks if item["app"]["id"] == ACTION_APP_ID and item["conclusion"] == "success"}
-    if not expected <= passed:
-        print("Still waiting for successful CI and security checks on this commit.")
-        return
+def existing_tag(tag):
+    ref = f"refs/tags/{tag}"
+    refs = api(f"{MAIN}/git/matching-refs/tags/{tag}")
+    return any(item["ref"] == ref for item in refs)
 
-    contract = runpy.run_path(str(ROOT / "scripts/release-changelog.py"))
-    contract["check"]((ROOT / CHANGELOG).read_text(encoding="utf-8"), contract["version_from_tag"](tag))
-    return tag
+
+def has_release_changes(previous, sha):
+    paths = set(git("diff", "--name-only", f"{previous}..{sha}").splitlines())
+    if not paths:
+        return False
+    promotion = runpy.run_path(str(ROOT / "tools/promote-release.py"))
+    if paths != promotion["PINS"].keys():
+        return True
+    old_pins = {path: git("show", f"{previous}:{path}") for path in paths}
+    new_pins = promotion["promotion"](previous, git("rev-list", "-1", previous).strip(), old_pins)
+    return any(checkout_file(path) != new_pins.get(path) for path in paths)
+
+
+def plan_release(app, sha):
+    if sha != checkout_sha() or sha != main_sha():
+        print("A newer main commit will be reconciled when its checks complete.")
+        return None
+    gate = release_helper("release-gate.py")
+    try:
+        gate["require_checks"](REPO, sha, REQUIRED_CHECKS, ACTION_APP_ID)
+    except ValueError as error:
+        print(f"Waiting for a green main commit: {error}")
+        return None
+    previous = latest_release()
+    current = cli_version(checkout_file(CLI))
+    if version_tuple(current) < version_tuple(previous):
+        raise ValueError("CLI version is behind the latest published release")
+    if version_tuple(current) > version_tuple(previous):
+        if existing_tag(current):
+            print(f"{current} is already reserved; finish publication at its original SHA.")
+            return None
+        contract = release_helper("release-changelog.py")
+        contract["check"](checkout_file(CHANGELOG), current[1:])
+        matches = [
+            pr for pr in api(f"{MAIN}/commits/{sha}/pulls?per_page=100")
+            if candidate(pr, sha, app) == current
+        ]
+        if len(matches) == 1 and pr_files(matches[0]["number"]) in ({CHANGELOG}, {CHANGELOG, CLI}):
+            return "tag", current
+        if matches:
+            raise ValueError("ambiguous release PR or unexpected release PR changes")
+        return "prepare", current
+    if has_release_changes(previous, sha):
+        major, minor, patch = version_tuple(previous)
+        return "prepare", f"v{major}.{minor}.{patch + 1}"
+    print("No release changes since the latest published tag.")
+    return None
 
 
 def publish_tag(tag, sha):
     if checkout_sha() != sha or main_sha() != sha:
         raise ValueError("verified commit is no longer current main")
-    refs = api(f"{MAIN}/git/matching-refs/tags/{tag}")
-    if any(ref["ref"] == f"refs/tags/{tag}" for ref in refs):
+    if existing_tag(tag):
         if api(f"{MAIN}/commits/refs/tags/{tag}")["sha"] != sha:
             raise ValueError(f"{tag} already points to a different commit")
         print(f"{tag} already points to the tested commit.")
@@ -161,10 +265,15 @@ def publish_tag(tag, sha):
     api(f"{MAIN}/git/refs", {"ref": f"refs/tags/{tag}", "sha": sha})
     if api(f"{MAIN}/commits/refs/tags/{tag}")["sha"] != sha:
         raise ValueError("tag read-back did not match the tested commit")
+    if main_sha() != sha:
+        raise ValueError(f"main advanced during reservation of {tag}; the tag stays at {sha}")
     print(f"Created {tag} at {sha}.")
 
 
 def promote(tag, app):
+    if latest_release() != tag:
+        print(f"{tag} is no longer the latest release.")
+        return
     plan = json.loads(subprocess.check_output(
         ["python3", str(ROOT / "tools/promote-release.py"), tag, "--json"], encoding="utf-8"
     ))
@@ -177,10 +286,10 @@ def promote(tag, app):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("prepare", "verify", "tag", "promote"))
+    parser.add_argument("operation", choices=("prepare", "auto-prepare", "plan", "tag", "promote"))
     parser.add_argument("tag", nargs="?")
     args = parser.parse_args()
-    if args.operation != "verify" and not re.fullmatch(TAG, args.tag or ""):
+    if args.operation != "plan" and not re.fullmatch(TAG, args.tag or ""):
         parser.error("a stable vX.Y.Z tag is required")
     try:
         if args.operation == "tag":
@@ -190,13 +299,19 @@ def main():
         if not re.fullmatch(r"[a-z0-9-]+", slug):
             parser.error("expected the release PR App slug")
         app = f"{slug}[bot]"
-        if args.operation == "verify":
-            tag = verify_release_merge(app, os.environ["RELEASE_EVENT_SHA"])
-            if tag:
+        if args.operation == "plan":
+            sha = os.environ["RELEASE_EVENT_SHA"]
+            plan = plan_release(app, sha)
+            if plan:
+                operation, tag = plan
                 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                    output.write(f"tag={tag}\n")
+                    output.write(f"operation={operation}\ntag={tag}\nsha={sha}\n")
+        elif args.operation == "promote":
+            promote(args.tag, app)
         else:
-            (prepare if args.operation == "prepare" else promote)(args.tag, app)
+            if args.operation == "auto-prepare" and checkout_sha() != os.environ["RELEASE_EVENT_SHA"]:
+                raise ValueError("release preparation checkout differs from the checked SHA")
+            prepare(args.tag, app, automated=args.operation == "auto-prepare")
     except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"release automation: {error}\n")
 

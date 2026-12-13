@@ -5,12 +5,11 @@ on:
     inputs:
       operation:
         type: choice
-        options: [prepare, promote]
+        options: [reconcile, prepare, promote]
         required: true
       tag:
-        description: Stable tag such as v1.2.3
+        description: Stable tag for manual preparation or promotion
         type: string
-        required: true
   workflow_run:
     workflows: [ci, security]
     types: [completed]
@@ -19,21 +18,60 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ inputs.operation == 'promote' && format('vendored-release-promotion-{0}', inputs.tag) || 'vendored-release-automation' }}
+  cancel-in-progress: false
+
 jobs:
-  release-pr:
+  plan:
     if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' &&
-      (inputs.operation == 'prepare' || vars.RELEASE_AUTOMATION_ENABLED == 'true')
+      vars.RELEASE_AUTOMATION_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && inputs.operation == 'reconcile') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: release-pr
-    concurrency:
-      group: release-pr-${{ inputs.tag }}
-      cancel-in-progress: false
+    environment: release-tag
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    outputs:
+      operation: ${{ steps.plan.outputs.operation }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reconcile the current main commit
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR_APP_SLUG: ${{ vars.RELEASE_PR_APP_SLUG }}
+        run: RELEASE_EVENT_SHA="$(git rev-parse HEAD)" python3 tools/release-automation.py plan
+
+  release-pr:
+    needs: plan
+    if: >-
+      always() && !cancelled() &&
+      ((needs.plan.result == 'success' && needs.plan.outputs.operation == 'prepare') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      (inputs.operation == 'prepare' ||
+      (inputs.operation == 'promote' && vars.RELEASE_AUTOMATION_ENABLED == 'true'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-pr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha || 'refs/heads/main' }}
           persist-credentials: false
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: pr-bot
@@ -42,55 +80,35 @@ jobs:
           private-key: ${{ secrets.RELEASE_PR_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      - name: Open a reviewed release or promotion PR
+      - name: Open a release or promotion PR
         env:
           GH_TOKEN: ${{ steps.pr-bot.outputs.token }}
           RELEASE_PR_APP_SLUG: ${{ steps.pr-bot.outputs.app-slug }}
-          RELEASE_OPERATION: ${{ inputs.operation }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_OPERATION: ${{ needs.plan.outputs.operation == 'prepare' && 'auto-prepare' || inputs.operation }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag || inputs.tag }}
+          RELEASE_EVENT_SHA: ${{ needs.plan.outputs.sha }}
         run: python3 tools/release-automation.py "$RELEASE_OPERATION" "$RELEASE_TAG"
 
   tag:
-    if: >-
-      github.event_name == 'workflow_run' &&
-      vars.RELEASE_AUTOMATION_ENABLED == 'true' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.conclusion == 'success'
+    needs: plan
+    if: needs.plan.outputs.operation == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release-tag
-    permissions:
-      contents: read
-      checks: read
-      pull-requests: read
-    concurrency:
-      group: release-tag-${{ github.event.workflow_run.head_sha }}
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
-      - name: Verify the release PR and exact commit
-        id: verified
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_PR_APP_SLUG: ${{ vars.RELEASE_PR_APP_SLUG }}
-          RELEASE_EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: python3 tools/release-automation.py verify
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        if: steps.verified.outputs.tag != ''
         id: publisher
         with:
           client-id: ${{ vars.RELEASE_TAG_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}
           permission-contents: write
-      - name: Tag an approved release PR after final checks
-        if: steps.verified.outputs.tag != ''
+      - name: Tag the checked release commit
         env:
           GH_TOKEN: ${{ steps.publisher.outputs.token }}
-          RELEASE_EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
-          RELEASE_TAG: ${{ steps.verified.outputs.tag }}
+          RELEASE_EVENT_SHA: ${{ needs.plan.outputs.sha }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: python3 tools/release-automation.py tag "$RELEASE_TAG"
