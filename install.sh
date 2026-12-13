@@ -9,8 +9,12 @@
 set -eu
 
 REPO="forbish/vendored"
+RELEASE_TAG="v1.0.0"
 RELEASE_REF="4462537ebb8f24327fae7b78a9b40d0bc68796d6"
 REF="${VENDORED_REF:-$RELEASE_REF}"
+if [ "$REF" = "$RELEASE_TAG" ] || [ "$REF" = "refs/tags/$RELEASE_TAG" ]; then
+	REF="$RELEASE_REF"
+fi
 RAW="https://raw.githubusercontent.com/${REPO}/${REF}"
 TOOL_PATH="tools/sync-vendored.py"
 
@@ -33,29 +37,63 @@ command -v python3 >/dev/null 2>&1 || {
 }
 
 # 1. Install or refresh the tool, only writing when the content differs.
-tmp="$(mktemp)"
+if [ -L "$TOOL_PATH" ] || [ -L tools ] || [ -d "$TOOL_PATH" ]; then
+	say "error: refusing to install through a symlink or over a directory" >&2
+	exit 1
+fi
+mkdir -p tools
+tmp="$(mktemp 'tools/.sync-vendored.XXXXXX')"
 trap 'rm -f "$tmp"' EXIT
 fetch "${RAW}/${TOOL_PATH}" >"$tmp"
 head -n 1 "$tmp" | grep -q '^#!' || {
 	say "error: downloaded tool does not look valid"
 	exit 1
 }
-mkdir -p tools
-if [ -L "$TOOL_PATH" ] || [ -L tools ] || [ -d "$TOOL_PATH" ]; then
-	say "error: refusing to install through a symlink or over a directory" >&2
-	exit 1
-fi
 if [ -f "$TOOL_PATH" ] && cmp -s "$tmp" "$TOOL_PATH"; then
+	chmod +x "$TOOL_PATH"
 	say "unchanged: $TOOL_PATH"
 else
 	if [ -e "$TOOL_PATH" ] && [ "${VENDORED_REPLACE:-0}" != 1 ]; then
 		say "error: $TOOL_PATH already exists; set VENDORED_REPLACE=1 to replace it" >&2
 		exit 1
 	fi
-	cp "$tmp" "$TOOL_PATH"
+	python3 - "$tmp" "$TOOL_PATH" "${VENDORED_REPLACE:-0}" <<'PY'
+import errno
+import os
+import sys
+from pathlib import Path
+
+staged = Path(sys.argv[1])
+destination = Path(sys.argv[2])
+content = staged.read_bytes()
+compile(content, str(destination), "exec")
+mode = (destination if destination.is_file() else staged).stat().st_mode & 0o777
+mask = os.umask(0)
+os.umask(mask)
+mode |= 0o111 & ~mask
+staged.chmod(mode)
+if sys.argv[3] == "1":
+    staged.replace(destination)
+else:
+    try:
+        try:
+            os.link(staged, destination)
+        except OSError as exc:
+            if exc.errno not in (errno.ENOSYS, errno.ENOTSUP, errno.EPERM):
+                raise
+            # Some filesystems support exclusive creation but lack hard links.
+            fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+            try:
+                with os.fdopen(fd, "wb") as output:
+                    output.write(content)
+            except OSError:
+                destination.unlink(missing_ok=True)
+                raise
+    except FileExistsError:
+        raise SystemExit(f"error: {destination} already exists; set VENDORED_REPLACE=1 to replace it")
+PY
 	say "installed: $TOOL_PATH"
 fi
-chmod +x "$TOOL_PATH"
 
 # 2. Scaffold the manifest, workflow, and (if absent) a Renovate config.
 #    This step is idempotent and skips anything that already exists.

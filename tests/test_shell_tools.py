@@ -2,6 +2,7 @@ import hashlib
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,7 @@ def test_installer_requires_opt_in_to_replace_an_existing_script(tmp_path, monke
     tools.mkdir()
     existing = tools / "sync-vendored.py"
     existing.write_text("project script\n", encoding="utf-8")
+    existing.chmod(0o600)
     fake_command(tools, "curl", """printf '#!/usr/bin/env python3\\nprint("Vendored")\\n'\n""")
     monkeypatch.setenv("PATH", str(tools) + os.pathsep + os.environ["PATH"])
     monkeypatch.setenv("VENDORED_REF", "fixture")
@@ -34,9 +36,90 @@ def test_installer_requires_opt_in_to_replace_an_existing_script(tmp_path, monke
     monkeypatch.setenv("VENDORED_REPLACE", "1")
     subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
     assert existing.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
+    assert existing.stat().st_mode & 0o166 == 0o100
 
 
-def test_installer_pins_release_cli_and_scaffolds_matching_action(tmp_path, monkeypatch):
+def test_installer_preserves_existing_cli_when_replacement_is_invalid(tmp_path, monkeypatch):
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    existing = tools / "sync-vendored.py"
+    original = b"#!/usr/bin/env python3\nprint('working')\n"
+    existing.write_bytes(original)
+    existing.chmod(0o755)
+    fake_command(tools, "curl", "printf '#!/usr/bin/env python3\\ndef broken(\\n'\n")
+    monkeypatch.setenv("PATH", str(tools) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setenv("VENDORED_REPLACE", "1")
+    result = subprocess.run(["sh", str(ROOT / "install.sh")], cwd=tmp_path, capture_output=True)
+    assert result.returncode != 0
+    assert existing.read_bytes() == original
+    assert existing.stat().st_mode & 0o111 == 0o111
+    assert not list(tools.glob(".sync-vendored.*"))
+
+
+def test_installer_does_not_overwrite_a_file_created_during_install(tmp_path, monkeypatch):
+    commands = tmp_path / "bin"
+    commands.mkdir()
+    fake_command(commands, "curl", "printf '#!/usr/bin/env python3\\nprint(42)\\n'\n")
+    fake_command(commands, "python3", 'printf "%s\\n" "created elsewhere" > tools/sync-vendored.py\nexec "$REAL_PYTHON" "$@"\n')
+    monkeypatch.setenv("REAL_PYTHON", sys.executable)
+    monkeypatch.setenv("PATH", str(commands) + os.pathsep + os.environ["PATH"])
+    monkeypatch.delenv("VENDORED_REPLACE", raising=False)
+
+    result = subprocess.run(["sh", str(ROOT / "install.sh")], cwd=tmp_path, capture_output=True)
+
+    assert result.returncode == 1
+    assert b"VENDORED_REPLACE=1" in result.stderr
+    assert (tmp_path / "tools/sync-vendored.py").read_text() == "created elsewhere\n"
+    assert not list((tmp_path / "tools").glob(".sync-vendored.*"))
+
+
+def test_installer_can_retry_after_a_failed_write_without_hard_links(tmp_path, monkeypatch):
+    commands = tmp_path / "bin"
+    commands.mkdir()
+    fake_command(commands, "curl", "printf '#!/usr/bin/env python3\\nprint(42)\\n'\n")
+    (tmp_path / "sitecustomize.py").write_text(
+        """import errno
+import os
+from contextlib import contextmanager
+
+def unavailable(*args):
+    raise OSError(errno.ENOTSUP, "hard links unavailable")
+
+fdopen = os.fdopen
+
+@contextmanager
+def short_write(*args):
+    with fdopen(*args) as stream:
+        class FailedWrite:
+            def write(self, content):
+                stream.write(content[:5])
+                raise OSError(errno.ENOSPC, "no space left")
+        yield FailedWrite()
+
+os.link = unavailable
+os.fdopen = short_write
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setenv("PATH", str(commands) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setenv("VENDORED_REF", "fixture")
+    monkeypatch.delenv("VENDORED_REPLACE", raising=False)
+    command = ["sh", str(ROOT / "install.sh")]
+
+    failed = subprocess.run(command, cwd=tmp_path, capture_output=True)
+    assert failed.returncode == 1
+    assert b"no space left" in failed.stderr
+    target = tmp_path / "tools/sync-vendored.py"
+    assert not target.exists()
+
+    monkeypatch.delenv("PYTHONPATH")
+    subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
+    assert target.read_bytes() == b"#!/usr/bin/env python3\nprint(42)\n"
+
+
+@pytest.mark.parametrize("requested_ref", [None, "v1.0.0", "refs/tags/v1.0.0"])
+def test_installer_pins_release_cli_and_scaffolds_matching_action(tmp_path, monkeypatch, requested_ref):
     release = "4462537ebb8f24327fae7b78a9b40d0bc68796d6"
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -49,7 +132,10 @@ def test_installer_pins_release_cli_and_scaffolds_matching_action(tmp_path, monk
     ), encoding="utf-8")
     fake_command(bin_dir, "curl", """printf '%s\\n' "$2" > requested-url\ncat release-cli\n""")
     monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ["PATH"])
-    monkeypatch.delenv("VENDORED_REF", raising=False)
+    if requested_ref is None:
+        monkeypatch.delenv("VENDORED_REF", raising=False)
+    else:
+        monkeypatch.setenv("VENDORED_REF", requested_ref)
     command = ["sh", str(ROOT / "install.sh")]
     subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
     assert (tmp_path / "requested-url").read_text().strip() == (

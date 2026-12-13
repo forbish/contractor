@@ -14,6 +14,8 @@
 
 Use Python 3.10 or newer with pytest, Node.js, and ShellCheck. Run the Python tests on a POSIX filesystem to exercise the executable-bit behavior.
 
+The managed Python runtime follows the default Python shipped by our chosen Ubuntu LTS baseline. It is Python 3.12 from Ubuntu 24.04 LTS today. The composite Action and project workflows select the minor version so `setup-python` can use a current patch. Renovate allows patch releases within the selected minor for each job. CI also tests Python 3.10 during the Ubuntu 22.04 LTS transition. Announce any increase to the CLI minimum before updating the compatibility job, and review the 3.10 floor when Ubuntu 22.04 standard support ends on 31 May 2027. [Ubuntu Python versions](https://ubuntu.com/developers/docs/reference/availability/python/) · [Ubuntu 22.04 support lifecycle](https://ubuntu.com/22-04)
+
 ```sh
 python3 -m pytest tests/ -q
 node --test tests/test_setup_wizard.mjs
@@ -39,4 +41,4 @@ Edit the Mermaid source to change the README diagram. The [publish workflow](.gi
 
 Cut releases from tested `main` commits. The [release workflow](.github/workflows/release.yml) builds both archives and the SBOM, signs and attests the checksums, verifies them, then publishes the assets. See the [user manual](https://forbish.github.io/vendored/guide.html#verify-release) for verification of public downloads.
 
-When promoting a release as the setup default, update the release tag and pinned commit in `tools/sync-vendored.py` and the installer’s commit in `install.sh`. Keep the expected release values in the Pages and installer tests in sync.
+When promoting a release as the setup default, update the release tag and pinned commit in `tools/sync-vendored.py` and `install.sh`. Keep the expected release values in the Pages and installer tests in sync.

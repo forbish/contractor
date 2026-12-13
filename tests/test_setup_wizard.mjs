@@ -35,6 +35,12 @@ test('generates a manifest and drift workflow for the selected default branch', 
   assert.equal(files['.github/workflows/vendored-sync.yml'], 'branches: ["release/stable"]\n');
 });
 
+test('treats the plus in a branch name as literal in the Actions filter', () => {
+  const files = generateFiles({ ...input, branch: 'release/stable+test' }, templates);
+  const pattern = JSON.parse(files['.github/workflows/vendored-sync.yml'].slice('branches: '.length));
+  assert.deepEqual(pattern, ['release/stable\\+test']);
+});
+
 test('selects hosted or self-hosted files and tracks the exact target', () => {
   const hosted = generateFiles({ ...input, mode: 'hosted' }, templates);
   assert.equal(hosted['.github/renovate.json5'], templates.hosted);
@@ -73,6 +79,20 @@ test('opts into tracking a CLI copy alongside a direct URL in self-hosted mode',
   assert.equal(JSON.parse(generateFiles({ ...settings, mode: 'manual' }, templates)['vendored.json']).vendors.length, 1);
   const conflicting = addFile({ vendors: [] }, { ...input, target });
   assert.throws(() => generateFiles(settings, templates, conflicting), { field: 'target' });
+});
+
+test('exports an unambiguous selector for a tracked entry sharing an upstream name', () => {
+  const tracked = addFile({ vendors: [] }, input);
+  const manifest = addFile(tracked, { ...input, tag: 'v6.0.0', target: 'vendor/manual-LICENSE' });
+  manifest.vendors[1].trackUpdates = false;
+  const files = generateFiles({ ...input, mode: 'self-hosted' }, templates, manifest);
+  const [generated, manual] = JSON.parse(files['vendored.json']).vendors;
+  assert.equal(generated.id, 'vendored-actions/checkout');
+  assert.equal(generated.depName, input.repository);
+  assert.deepEqual(manual, manifest.vendors[1]);
+  assert.equal(manifest.vendors[0].id, input.repository);
+  assert.deepEqual(JSON.parse(files['.github/renovate.json5']).packageRules[0].postUpgradeTasks.fileFilters,
+    ['vendored.json', input.target]);
 });
 
 test('changes an imported main-branch CLI copy to releases without moving other files', () => {
@@ -199,7 +219,10 @@ test('imports an existing manifest and adds files across repositories and pins',
   assert.equal(new Set(manifest.vendors.map(vendor => vendor.id)).size, 3);
   assert.throws(() => addFile(manifest, { ...input, target: 'vendor/existing' }), { field: 'target' });
   const files = generateFiles({ ...input, mode: 'self-hosted' }, templates, manifest);
-  assert.deepEqual(JSON.parse(files['vendored.json']), manifest);
+  assert.deepEqual(JSON.parse(files['vendored.json']), {
+    ...manifest,
+    vendors: [...manifest.vendors.slice(0, 2), { ...manifest.vendors[2], id: 'vendored-actions/checkout' }],
+  });
   assert.deepEqual(JSON.parse(files['.github/renovate.json5']).packageRules[0].postUpgradeTasks.fileFilters,
     ['vendored.json', 'vendor/existing', 'docs/README', 'config/settings.json', 'vendor/old-pin']);
 });

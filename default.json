@@ -10,7 +10,7 @@
                 "/^vendored\\.json$/"
             ],
             "matchStrings": [
-                "vendors[trackUpdates != false or $not($exists(trackUpdates))].{ \"depName\": depName, \"packageName\": packageName, \"datasource\": datasource, \"currentValue\": currentValue, \"currentDigest\": currentDigest, \"versioning\": versioning, \"extractVersion\": extractVersion }"
+                "($vendors := vendors; $vendors[trackUpdates != false or $not($exists(trackUpdates))].($id := id; { \"depName\": depName, \"packageName\": packageName, \"depType\": $count($vendors[id = $id or depName = $id or packageName = $id]) = 1 ? $id, \"datasource\": datasource, \"currentValue\": currentValue, \"currentDigest\": currentDigest, \"versioning\": versioning, \"extractVersion\": extractVersion }))"
             ]
         }
     ]

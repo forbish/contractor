@@ -37,9 +37,9 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert "tools/sync-vendored.py" not in config["drift"]
     assert config["cliUrl"].endswith(f"/{action_pin[1]}/tools/sync-vendored.py")
     command = config["selfHosted"]["packageRules"][0]["postUpgradeTasks"]["commands"][0]
-    assert command == "python3 /usr/local/bin/sync-vendored --root . --id={{{depName}}}"
+    assert command == "python3 /usr/local/bin/sync-vendored --root . --id={{{depType}}}"
     allowed, = json.loads(config["runner"])["allowedCommands"]
-    assert re.fullmatch(allowed, command.replace("{{{depName}}}", "forbish/vendored"))
+    assert re.fullmatch(allowed, command.replace("{{{depType}}}", "vendored-forbish/vendored"))
     assert not re.fullmatch(allowed, "python3 tools/sync-vendored.py --id=forbish/vendored")
     assert config["cliUrl"] in config["renovateWorkflow"]
     assert ":/usr/local/bin/sync-vendored:ro" in config["renovateWorkflow"]

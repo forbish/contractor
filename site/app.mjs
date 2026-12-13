@@ -162,7 +162,7 @@ function render() {
   const mode = manualOnly ? 'manual' : settings.mode;
   const instructions = modeInstructions[mode];
   modeFiles.textContent = instructions.files;
-  syncHelp.textContent = 'From the repo root, run this one-off sync with Python 3.10 or newer. It uses the same pinned CLI as the Action.';
+  syncHelp.textContent = 'From the repo root, run this one-off sync. Python 3.12 is recommended, and Python 3.10 is the minimum. The command uses the same pinned CLI as the Action.';
   syncCommand.textContent = temporarySync;
   help.textContent = instructions.help;
   helpLink.hash = instructions.section;

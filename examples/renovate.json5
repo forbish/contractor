@@ -5,8 +5,9 @@
     {
       "matchManagers": ["custom.jsonata"],
       "matchFileNames": ["vendored.json"],
+      "matchDepTypes": ["/^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$/"],
       "postUpgradeTasks": {
-        "commands": ["python3 /usr/local/bin/sync-vendored --root . --id={{{depName}}}"],
+        "commands": ["python3 /usr/local/bin/sync-vendored --root . --id={{{depType}}}"],
         "installTools": { "python": {} },
         "fileFilters": ["vendored.json", "vendor/**"],
         "executionMode": "update"

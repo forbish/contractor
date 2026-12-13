@@ -1,6 +1,8 @@
 import email.message
 import hashlib
+import http.client
 import importlib.util
+import io
 import json
 import os
 import re
@@ -85,10 +87,68 @@ def test_sync_rejects_overlapping_targets_before_downloading(tmp_path, other):
         main([], repo_root=tmp_path, urlopen=lambda _: pytest.fail("unexpected download"))
 
 
+@pytest.mark.skipif(os.name == "nt", reason="requires permission to create a symlink")
+@pytest.mark.parametrize("link_target", ["original", "out"])
+def test_sync_rejects_an_in_repository_symlink_destination(tmp_path, link_target):
+    write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("out")]})
+    original = tmp_path / "original"
+    original.write_bytes(b"original")
+    (tmp_path / "out").symlink_to(link_target)
+    with pytest.raises(ValueError, match="symlink"):
+        main([], repo_root=tmp_path, urlopen=lambda _: pytest.fail("unexpected download"))
+    assert original.read_bytes() == b"original"
+
+
 def test_sync_records_digest_for_normalized_target(tmp_path):
     write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("./out")]})
     assert main([], repo_root=tmp_path, urlopen=lambda _: FakeResponse(b"updated")) == 0
     assert main(["--check"], repo_root=tmp_path) == 0
+
+
+def test_sync_rejects_directory_destination_before_downloading(tmp_path):
+    write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("out")]})
+    (tmp_path / "out").mkdir()
+    with pytest.raises(ValueError, match="regular file"):
+        main([], repo_root=tmp_path, urlopen=lambda _: pytest.fail("unexpected download"))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="requires POSIX access permissions")
+def test_sync_preserves_permissions_when_replacing_file_content(tmp_path):
+    write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("out")]})
+    target = tmp_path / "out"
+    target.write_bytes(b"original")
+    target.chmod(0o600)
+
+    assert main([], repo_root=tmp_path, urlopen=lambda _: FakeResponse(b"updated")) == 0
+    assert target.read_bytes() == b"updated"
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize(
+    ("status", "length", "message"),
+    [(b"200 OK", b"12", "incomplete response"), (b"206 Partial Content", b"5", "partial response")],
+)
+def test_sync_rejects_partial_http_response(tmp_path, monkeypatch, status, length, message):
+    manifest = tmp_path / "vendored.json"
+    target = tmp_path / "out"
+    write_json(manifest, {"vendors": [url_vendor("out")]})
+    target.write_bytes(b"original")
+    previous = manifest.read_bytes()
+    monkeypatch.setattr(module, "RETRY_BACKOFF_SECONDS", 0)
+
+    class Connection:
+        def makefile(self, _mode):
+            return io.BytesIO(b"HTTP/1.1 " + status + b"\r\nContent-Length: " + length + b"\r\n\r\nshort")
+
+    def response(_url):
+        result = http.client.HTTPResponse(Connection())
+        result.begin()
+        return result
+
+    with pytest.raises(SyncError, match=message):
+        main([], repo_root=tmp_path, urlopen=response)
+    assert target.read_bytes() == b"original"
+    assert manifest.read_bytes() == previous
 
 
 def test_sync_aborts_if_manifest_changes_while_fetching(tmp_path):
@@ -114,8 +174,13 @@ def test_build_request_adds_token_for_github_hosts() -> None:
     assert request.get_header("Authorization") == "Bearer secret"
 
 
-def test_build_request_skips_token_for_other_hosts() -> None:
-    request = build_request("https://example.com/file", token="secret")
+@pytest.mark.parametrize("url", [
+    "https://example.com/file",
+    "http://github.com/owner/repo",
+    "https://github.com:8443/owner/repo",
+])
+def test_build_request_skips_token_outside_github_https_origins(url) -> None:
+    request = build_request(url, token="test-token")
     assert request.get_header("Authorization") is None
 
 
@@ -598,8 +663,9 @@ def test_sync_vendor_writes_tagged_files_as_exact_bytes(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(os.name == "nt", reason="requires POSIX executable bits")
+@pytest.mark.parametrize("first_copy_current", [False, True])
 def test_sync_vendor_writes_release_asset_and_sets_executable_bit(
-    tmp_path: Path,
+    tmp_path: Path, first_copy_current: bool,
 ) -> None:
     repo_root = tmp_path / "repo"
     manifest_path = repo_root / "vendored.json"
@@ -618,16 +684,24 @@ def test_sync_vendor_writes_release_asset_and_sets_executable_bit(
                         "repo": "forbish/sh-helpers",
                         "asset": "sh-helpers",
                     },
-                    "files": [{"target": "tools/sh-helpers", "executable": True}],
+                    "files": [
+                        {"target": "tools/sh-helpers", "executable": True},
+                        {"target": "examples/sh-helpers"},
+                    ],
                 }
             ]
         },
     )
     manifest = load_manifest(manifest_path)
     payload = b"#!/bin/sh\nprintf 'hello\\n'\n"
-    touch(repo_root / "tools/sh-helpers", b"#!/bin/sh\n")
+    target = repo_root / "tools/sh-helpers"
+    touch(target, payload if first_copy_current else b"#!/bin/sh\n")
+    if first_copy_current:
+        target.chmod(0o755)
+    requests = []
 
     def fake_urlopen(url: str) -> FakeResponse:
+        requests.append(url)
         assert (
             url
             == "https://github.com/forbish/sh-helpers/releases/download/v1.0.0/sh-helpers"
@@ -638,9 +712,12 @@ def test_sync_vendor_writes_release_asset_and_sets_executable_bit(
         repo_root, manifest.vendor("sh-helpers"), check=False, urlopen=fake_urlopen
     )
 
-    target = repo_root / "tools/sh-helpers"
     assert target.read_bytes() == payload
     assert target.stat().st_mode & stat.S_IXUSR
+    example = repo_root / "examples/sh-helpers"
+    assert example.read_bytes() == payload
+    assert not is_executable(example)
+    assert len(requests) == 1
 
 
 @pytest.mark.parametrize("check", [False, True])
@@ -1678,7 +1755,12 @@ def test_main_root_override(tmp_path: Path) -> None:
     assert rc == 0
 
 
-def test_redirect_handler_strips_authorization_cross_host() -> None:
+@pytest.mark.parametrize("redirect", [
+    "https://objects.githubusercontent.com/blob",
+    "http://github.com/owner/other",
+    "https://github.com:8443/owner/other",
+])
+def test_redirect_handler_strips_authorization_cross_origin(redirect) -> None:
     handler = module._AuthStrippingRedirectHandler()
     req = urllib.request.Request(
         "https://github.com/owner/repo", headers={"Authorization": "Bearer secret"}
@@ -1690,7 +1772,7 @@ def test_redirect_handler_strips_authorization_cross_host() -> None:
         302,
         "Found",
         email.message.Message(),
-        "https://objects.githubusercontent.com/blob",
+        redirect,
     )
     same = handler.redirect_request(
         req,
@@ -1698,7 +1780,7 @@ def test_redirect_handler_strips_authorization_cross_host() -> None:
         302,
         "Found",
         email.message.Message(),
-        "https://github.com/owner/other",
+        "https://github.com:443/owner/other",
     )
 
     assert cross is not None and cross.get_header("Authorization") is None
@@ -1742,6 +1824,22 @@ def test_write_bootstrap_is_idempotent(tmp_path: Path) -> None:
     assert renovate.read_text() == "// user edits\n{}\n"
 
 
+def test_bootstrap_skips_a_manifest_created_during_setup(tmp_path, monkeypatch):
+    manifest = tmp_path / "vendored.json"
+    original = '{"vendors":[],"createdBy":"another process"}'
+    open_path = Path.open
+
+    def open_after_writing_manifest(path, mode="r", *args, **kwargs):
+        if path == manifest and not path.exists():
+            with open_path(path, "w", encoding="utf-8") as output:
+                output.write(original)
+        return open_path(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_after_writing_manifest)
+    assert dict(module.write_bootstrap(tmp_path))[manifest] == "skipped"
+    assert manifest.read_text(encoding="utf-8") == original
+
+
 def test_write_bootstrap_skips_renovate_when_config_exists(tmp_path: Path) -> None:
     existing = tmp_path / "renovate.json"
     existing.write_text("{}\n")
@@ -1775,14 +1873,31 @@ def test_ensure_renovate_preset_none(tmp_path: Path) -> None:
 
 def test_ensure_renovate_preset_inserts_into_plain_json(tmp_path: Path) -> None:
     cfg = tmp_path / "renovate.json"
-    cfg.write_text(json.dumps({"extends": ["config:recommended"]}))
+    data = {"extends": ["config:recommended"], "labels": ["dépendances"]}
+    cfg.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     result, action = module.ensure_renovate_preset(tmp_path)
 
     assert result == cfg
     assert action == "updated"
-    data = json.loads(cfg.read_text())
-    assert data["extends"] == ["config:recommended", "github>forbish/vendored"]
+    assert json.loads(cfg.read_text(encoding="utf-8")) == {
+        **data, "extends": ["config:recommended", "github>forbish/vendored"],
+    }
+
+
+def test_wire_leaves_original_config_if_replacement_fails(tmp_path, monkeypatch):
+    cfg = tmp_path / "renovate.json"
+    original = b'{"labels":["deps"]}\n'
+    cfg.write_bytes(original)
+
+    def fail_to_replace(_staged, _target):
+        raise OSError("could not publish config")
+
+    monkeypatch.setattr(Path, "replace", fail_to_replace)
+    with pytest.raises(OSError, match="could not publish config"):
+        module.ensure_renovate_preset(tmp_path)
+    assert cfg.read_bytes() == original
+    assert not list(tmp_path.glob(".vendored-*"))
 
 
 def test_ensure_renovate_preset_creates_extends_when_absent(tmp_path: Path) -> None:

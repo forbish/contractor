@@ -19,6 +19,20 @@
   ],
   "packageRules": [
     {
+      "description": "Keep the managed Python runtime on the Ubuntu 24.04 LTS baseline",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["actions/python-versions"],
+      "allowedVersions": "3.12.x"
+    },
+    {
+      "description": "Keep the Python 3.10 compatibility job on its own minor",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["actions/python-versions"],
+      "matchFileNames": [".github/workflows/ci.yml"],
+      "matchCurrentValue": "/^3\\.10(?:\\.\\d+)?$/",
+      "allowedVersions": "3.10.x"
+    },
+    {
       "description": "Automerge routine updates to tools exercised by PR checks",
       "matchPackageNames": [
         "actions/checkout",

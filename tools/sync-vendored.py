@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -14,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
@@ -56,9 +58,8 @@ class ReadableResponse(Protocol):
 
 UrlOpen = Callable[[str], ReadableResponse]
 
-# Hosts we will attach a GitHub token to. The token is NOT sent to redirect
-# targets (e.g. release-asset downloads redirect to objects.githubusercontent.com,
-# a presigned URL that needs no auth), avoiding credential leakage cross-host.
+# HTTPS hosts eligible for GitHub authentication. Cross-origin redirects, such
+# as release asset redirects to presigned URLs, do not carry the token.
 GITHUB_AUTH_HOSTS = frozenset(
     {
         "github.com",
@@ -77,24 +78,34 @@ def github_token() -> str | None:
     return None
 
 
+def _github_auth_host(url: str) -> str | None:
+    parsed = urllib.parse.urlsplit(url)
+    if (
+        parsed.scheme == "https"
+        and parsed.hostname in GITHUB_AUTH_HOSTS
+        and parsed.port in (None, 443)
+    ):
+        return parsed.hostname
+    return None
+
+
 def build_request(url: str, token: str | None = None) -> urllib.request.Request:
     request = urllib.request.Request(url)
     if token is None:
         token = github_token()
-    if token and urllib.parse.urlsplit(url).hostname in GITHUB_AUTH_HOSTS:
+    if token and _github_auth_host(url):
         request.add_header("Authorization", f"Bearer {token}")
     return request
 
 
 class _AuthStrippingRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Drop the Authorization header when a redirect crosses to a different host."""
+    """Keep credentials on same-origin GitHub HTTPS redirects only."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
         new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
         if new_req is not None:
-            old_host = urllib.parse.urlsplit(req.full_url).hostname
-            new_host = urllib.parse.urlsplit(newurl).hostname
-            if old_host != new_host:
+            old_host = _github_auth_host(req.full_url)
+            if not old_host or old_host != _github_auth_host(newurl):
                 new_req.headers.pop("Authorization", None)
                 new_req.unredirected_hdrs.pop("Authorization", None)
         return new_req
@@ -453,7 +464,12 @@ def resolve_target(repo_root: Path, relative_target: Path) -> Path:
     if relative_target.is_absolute():
         raise ValueError(f"target must be relative: {relative_target}")
     resolved_root = repo_root.resolve()
-    resolved_target = (repo_root / relative_target).resolve()
+    candidate = resolved_root
+    for part in relative_target.parts:
+        candidate /= part
+        if candidate.is_symlink():
+            raise ValueError(f"target must not go through a symlink: {relative_target}")
+    resolved_target = candidate.resolve()
     try:
         resolved_relative = resolved_target.relative_to(resolved_root)
     except ValueError as exc:
@@ -462,6 +478,10 @@ def resolve_target(repo_root: Path, relative_target: Path) -> Path:
         raise ValueError(f"target must stay outside Git metadata: {relative_target}")
     if not resolved_relative.parts:
         raise ValueError(f"target must be a file inside the repository: {relative_target}")
+    if resolved_target != candidate:
+        raise ValueError(f"target must not go through a symlink: {relative_target}")
+    if resolved_target.exists() and not resolved_target.is_file():
+        raise ValueError(f"target must be a regular file: {relative_target}")
     return resolved_target
 
 
@@ -495,19 +515,31 @@ def sha256_digest_path(path: Path, chunk_size: int = 65536) -> str:
 
 
 def _fetch_digest(url: str, urlopen: UrlOpen, output: Path | None = None) -> str:
-    last_exc: urllib.error.URLError | None = None
+    last_exc: Exception | None = None
     for attempt in range(MAX_FETCH_ATTEMPTS):
         try:
             h = hashlib.sha256()
             with urlopen(url) as response, (
                 output.open("wb") if output is not None else nullcontext()
             ) as f:
+                length = None
+                if isinstance(response, http.client.HTTPResponse):
+                    if response.status == 206:
+                        raise SyncError(f"failed to fetch {url}: received a partial response")
+                    # HTTPResponse.read(size) can return EOF before Content-Length.
+                    length = response.length
+                received = 0
                 while chunk := response.read(65536):
                     h.update(chunk)
+                    received += len(chunk)
                     if f is not None:
                         f.write(chunk)
+                if length is not None and received != length:
+                    raise urllib.error.URLError(
+                        f"incomplete response: expected {length} bytes, received {received}"
+                    )
             return "sha256:" + h.hexdigest()
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, http.client.IncompleteRead, TimeoutError, ConnectionError) as exc:
             last_exc = exc
             client_error = (
                 isinstance(exc, urllib.error.HTTPError)
@@ -623,8 +655,12 @@ def sync_vendor(
         snapshot = ManifestSnapshot(manifest_path, read_manifest(manifest_path))
     replacements: dict[Path, Path] = {}
     digest_updates: dict[Path, tuple[str, str | None]] = {}
+    plan = plan_vendor_sync(vendor)
     with ExitStack() as staging:
-        for item in plan_vendor_sync(vendor):
+        url_counts = Counter(item.url for item in plan)
+        downloads: dict[str, tuple[Path, str]] = {}
+        upstream_digests: dict[str, str] = {}
+        for item in plan:
             target = resolve_target(repo_root, item.target)
             source = item.url if vendor.fetch.type != "url-files" else None
             if check:
@@ -636,7 +672,9 @@ def sync_vendor(
                 if expected_digest is None or (
                     source is not None and source != item.digest_source
                 ):
-                    expected_digest = _fetch_digest(item.url, urlopen)
+                    if item.url not in upstream_digests:
+                        upstream_digests[item.url] = _fetch_digest(item.url, urlopen)
+                    expected_digest = upstream_digests[item.url]
                     if item.digest is not None and item.digest != expected_digest:
                         raise DriftError(f"{vendor.id}: digest drift for {item.target.as_posix()}")
                 _check_target(target, item, vendor.id, expected_digest)
@@ -644,18 +682,29 @@ def sync_vendor(
             if target == manifest_path:
                 raise SyncError(f"{vendor.id}: target is the manifest: {item.target}")
 
-            fetched_tmp = _stage_file(target, staging)
-            fetched_digest = _fetch_digest(item.url, urlopen, fetched_tmp)
+            cached = downloads.get(item.url)
+            if cached is None:
+                fetched_tmp = _stage_file(target, staging)
+                fetched_digest = _fetch_digest(item.url, urlopen, fetched_tmp)
+                if url_counts[item.url] > 1:
+                    downloads[item.url] = fetched_tmp, fetched_digest
+            else:
+                fetched_digest = cached[1]
             content_changed = not target.exists() or sha256_digest_path(target) != fetched_digest
             mode_changed = item.executable and not content_changed and not is_executable(target)
             if content_changed or mode_changed:
+                if cached is not None:
+                    fetched_tmp = _stage_file(target, staging)
+                    shutil.copyfile(cached[0], fetched_tmp)
                 if not content_changed:
                     shutil.copystat(target, fetched_tmp)
+                elif target.exists():
+                    fetched_tmp.chmod(stat.S_IMODE(target.stat().st_mode) & 0o777)
                 if item.executable:
                     apply_executable_mode(fetched_tmp)
                 replacements[target] = fetched_tmp
-            else:
-                fetched_tmp.unlink(missing_ok=True)
+            elif cached is None and url_counts[item.url] == 1:
+                fetched_tmp.unlink()
             if fetched_digest != item.digest or (
                 source is not None and source != item.digest_source
             ):
@@ -742,7 +791,7 @@ def find_renovate_config(root: Path) -> Path | None:
     package_json = root / "package.json"
     if package_json.is_file():
         try:
-            data = json.loads(package_json.read_text())
+            data = json.loads(package_json.read_text(encoding="utf-8-sig"))
         except (ValueError, OSError):
             data = None
         if isinstance(data, dict) and "renovate" in data:
@@ -761,9 +810,11 @@ def ensure_renovate_preset(root: Path) -> tuple[Path | None, str]:
     if cfg is None:
         return None, "none"
 
-    text = cfg.read_text()
-    # Only plain JSON round-trips losslessly through the stdlib; editing JSON5,
-    # rc files, or package.json risks corrupting comments or unrelated keys.
+    try:
+        text = cfg.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        return cfg, "manual"
+    # Edit plain JSON only. Other formats may contain comments or unrelated keys.
     if cfg.suffix == ".json" and cfg.name != "package.json":
         try:
             data = json.loads(text)
@@ -782,7 +833,12 @@ def ensure_renovate_preset(root: Path) -> tuple[Path | None, str]:
             data["extends"] = [*extends, RENOVATE_PRESET]
         else:
             data["extends"] = [extends, RENOVATE_PRESET]
-        cfg.write_text(json.dumps(data, indent=2) + "\n")
+        target = cfg.resolve()
+        with ExitStack() as staging:
+            staged = _stage_file(target, staging)
+            staged.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            shutil.copymode(target, staged)
+            staged.replace(target)
         return cfg, "updated"
 
     if text == BOOTSTRAP_RENOVATE:
@@ -800,11 +856,18 @@ def write_bootstrap(root: Path) -> list[tuple[Path, str]]:
     actions: list[tuple[Path, str]] = []
 
     def ensure(path: Path, content: str) -> None:
-        if path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            stream = path.open("x", encoding="utf-8")
+        except FileExistsError:
             actions.append((path, "skipped"))
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        try:
+            with stream:
+                stream.write(content)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
         actions.append((path, "wrote"))
 
     ensure(root / MANIFEST_PATH, STARTER_MANIFEST)
@@ -833,8 +896,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         help=(
             "Only sync vendors matching the given selector, compared against "
-            "each vendor's id, depName, or packageName. Repeatable. Matching "
-            "depName lets Renovate postUpgradeTasks call --id {{{depName}}}."
+            "each vendor's id, depName, or packageName. Repeatable."
         ),
     )
     parser.add_argument(

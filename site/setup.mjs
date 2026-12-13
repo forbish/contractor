@@ -215,10 +215,34 @@ export function importManifest(manifest, text) {
   return manifest.vendors.reduce(mergeVendor, combined);
 }
 
+function trackedByRenovate(vendor) {
+  return vendor.trackUpdates !== false && vendor.depName && vendor.datasource && vendor.currentValue;
+}
+
 export function renovateTargets(manifest) {
-  return manifest.vendors
-    .filter(vendor => vendor.trackUpdates !== false && vendor.depName && vendor.datasource && vendor.currentValue)
-    .flatMap(vendor => vendor.files.map(file => file.target));
+  return manifest.vendors.filter(trackedByRenovate).flatMap(vendor => vendor.files.map(file => file.target));
+}
+
+function withUnambiguousRenovateIds(manifest) {
+  const owners = new Map();
+  for (const vendor of manifest.vendors) {
+    for (const name of [vendor.id, vendor.depName, vendor.packageName]) {
+      if (!name) continue;
+      if (!owners.has(name)) owners.set(name, vendor);
+      else if (owners.get(name) !== vendor) owners.set(name, null);
+    }
+  }
+  const vendors = manifest.vendors.map(vendor => {
+    if (!trackedByRenovate(vendor) ||
+        (owners.get(vendor.id) === vendor && /^[a-z\d][a-z\d._:/@+-]*$/i.test(vendor.id))) return vendor;
+
+    const base = `vendored-${vendor.id.replace(/[^a-z\d._:/@+-]/gi, '-')}`;
+    let id = base;
+    for (let suffix = 2; owners.has(id); suffix++) id = `${base}-${suffix}`;
+    owners.set(id, vendor);
+    return { ...vendor, id };
+  });
+  return { ...manifest, vendors };
 }
 
 export function withCliCopy(manifest, settings, cliTag) {
@@ -254,10 +278,13 @@ export function generateFiles(settings, templates, manifest = addFile({ vendors:
     reject('branch', 'Enter the default Git branch, such as main or release/stable.');
   }
   manifest = withCliCopy(manifest, settings, templates.cliTag);
+  if (mode === 'self-hosted') manifest = withUnambiguousRenovateIds(manifest);
 
+  // Escape the pattern operator and its escape character before YAML quoting.
+  const branchPattern = branch.replace(/[\\+]/g, '\\$&');
   const files = {
     'vendored.json': json({ $schema: templates.manifestSchema, ...manifest }),
-    [driftPath]: templates.drift.replace('branches: [main]', `branches: [${JSON.stringify(branch)}]`),
+    [driftPath]: templates.drift.replace('branches: [main]', `branches: [${JSON.stringify(branchPattern)}]`),
   };
 
   const targets = renovateTargets(manifest);
