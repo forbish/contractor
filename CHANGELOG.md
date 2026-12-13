@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Hardened downloads, sync and bootstrap writes so interrupted operations can be retried. Sync rejects invalid destinations and preserves existing file permissions.
+- Scoped self-hosted Renovate sync to the manifest entry being updated and kept generated branch filters literal.
+- Standardized the managed runtime on Python 3.12, the Ubuntu 24.04 LTS default. Kept Python 3.10 compatibility for Ubuntu 22.04 users.
+- Added a private security reporting guide, a checked-in changelog, and categorized GitHub release notes.
+
 ## [1.0.0]
 
 - Released the CLI for fetching, pinning and checking third-party files against recorded SHA-256 digests.

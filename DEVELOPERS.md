@@ -41,4 +41,6 @@ Edit the Mermaid source to change the README diagram. The [publish workflow](.gi
 
 Cut releases from tested `main` commits. The [release workflow](.github/workflows/release.yml) builds both archives and the SBOM, signs and attests the checksums, verifies them, then publishes the assets. See the [user manual](https://forbish.github.io/vendored/guide.html#verify-release) for verification of public downloads.
 
-When promoting a release as the setup default, update the release tag and pinned commit in `tools/sync-vendored.py` and `install.sh`. Keep the expected release values in the Pages and installer tests in sync.
+Before creating the tag, move the applicable Unreleased entries into the numbered changelog section and confirm CI and security checks passed on the exact commit. Preview the generated GitHub notes against the previous tag. Review publishing workflow updates separately.
+
+After publication, verify the immutable release and exact asset list with `gh release verify`. Compare the downloaded archives and SBOM with the signed checksum manifest before promoting the release as the setup default. Update the release tag and pinned commit in `tools/sync-vendored.py` and `install.sh` in a follow-up PR. Keep the expected values in the Pages and installer tests in sync.
