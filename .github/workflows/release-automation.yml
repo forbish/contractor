@@ -27,7 +27,7 @@ jobs:
       (inputs.operation == 'prepare' || vars.RELEASE_AUTOMATION_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: release-automation
+    environment: release-pr
     concurrency:
       group: release-pr-${{ inputs.tag }}
       cancel-in-progress: false
@@ -36,16 +36,16 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: publisher
+        id: pr-bot
         with:
-          client-id: ${{ vars.RELEASE_AUTOMATION_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_AUTOMATION_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.RELEASE_PR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PR_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
       - name: Open a reviewed release or promotion PR
         env:
-          GH_TOKEN: ${{ steps.publisher.outputs.token }}
-          RELEASE_APP_SLUG: ${{ steps.publisher.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.pr-bot.outputs.token }}
+          RELEASE_PR_APP_SLUG: ${{ steps.pr-bot.outputs.app-slug }}
           RELEASE_OPERATION: ${{ inputs.operation }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: python3 tools/release-automation.py "$RELEASE_OPERATION" "$RELEASE_TAG"
@@ -60,7 +60,11 @@ jobs:
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: release-automation
+    environment: release-tag
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
     concurrency:
       group: release-tag-${{ github.event.workflow_run.head_sha }}
       cancel-in-progress: false
@@ -69,17 +73,24 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+      - name: Verify the release PR and exact commit
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR_APP_SLUG: ${{ vars.RELEASE_PR_APP_SLUG }}
+          RELEASE_EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 tools/release-automation.py verify
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.verified.outputs.tag != ''
         id: publisher
         with:
-          client-id: ${{ vars.RELEASE_AUTOMATION_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_AUTOMATION_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.RELEASE_TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}
           permission-contents: write
-          permission-checks: read
-          permission-pull-requests: read
       - name: Tag an approved release PR after final checks
+        if: steps.verified.outputs.tag != ''
         env:
           GH_TOKEN: ${{ steps.publisher.outputs.token }}
-          RELEASE_APP_SLUG: ${{ steps.publisher.outputs.app-slug }}
           RELEASE_EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: python3 tools/release-automation.py tag
+          RELEASE_TAG: ${{ steps.verified.outputs.tag }}
+        run: python3 tools/release-automation.py tag "$RELEASE_TAG"

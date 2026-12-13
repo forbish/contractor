@@ -119,7 +119,7 @@ def candidate(pr, sha, app):
     return None
 
 
-def tag_verified_merge(app, event_sha):
+def verify_release_merge(app, event_sha):
     sha = checkout_sha()
     if sha != event_sha or sha != main_sha():
         print("The verified commit is no longer current main.")
@@ -144,6 +144,12 @@ def tag_verified_merge(app, event_sha):
 
     contract = runpy.run_path(str(ROOT / "scripts/release-changelog.py"))
     contract["check"]((ROOT / CHANGELOG).read_text(encoding="utf-8"), contract["version_from_tag"](tag))
+    return tag
+
+
+def publish_tag(tag, sha):
+    if checkout_sha() != sha or main_sha() != sha:
+        raise ValueError("verified commit is no longer current main")
     refs = api(f"{MAIN}/git/matching-refs/tags/{tag}")
     if any(ref["ref"] == f"refs/tags/{tag}" for ref in refs):
         if api(f"{MAIN}/commits/refs/tags/{tag}")["sha"] != sha:
@@ -171,18 +177,24 @@ def promote(tag, app):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("prepare", "tag", "promote"))
+    parser.add_argument("operation", choices=("prepare", "verify", "tag", "promote"))
     parser.add_argument("tag", nargs="?")
     args = parser.parse_args()
-    if args.operation != "tag" and not re.fullmatch(TAG, args.tag or ""):
+    if args.operation != "verify" and not re.fullmatch(TAG, args.tag or ""):
         parser.error("a stable vX.Y.Z tag is required")
-    slug = os.environ["RELEASE_APP_SLUG"]
-    if not re.fullmatch(r"[a-z0-9-]+", slug):
-        parser.error("expected the actual release App slug")
-    app = f"{slug}[bot]"
     try:
         if args.operation == "tag":
-            tag_verified_merge(app, os.environ["RELEASE_EVENT_SHA"])
+            publish_tag(args.tag, os.environ["RELEASE_EVENT_SHA"])
+            return
+        slug = os.environ["RELEASE_PR_APP_SLUG"]
+        if not re.fullmatch(r"[a-z0-9-]+", slug):
+            parser.error("expected the release PR App slug")
+        app = f"{slug}[bot]"
+        if args.operation == "verify":
+            tag = verify_release_merge(app, os.environ["RELEASE_EVENT_SHA"])
+            if tag:
+                with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                    output.write(f"tag={tag}\n")
         else:
             (prepare if args.operation == "prepare" else promote)(args.tag, app)
     except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:
