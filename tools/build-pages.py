@@ -58,6 +58,7 @@ def main() -> None:
     html = html.replace("<!-- wizard-styles -->", style_tag)
     html = html.replace("<!-- wizard-app -->", scripts)
     args.output.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / "docs/contractor.svg", args.output / "contractor.svg")
     json5 = root / "node_modules/json5"
     shutil.copyfile(json5 / "dist/index.min.mjs", args.output / "json5.mjs")
     shutil.copyfile(json5 / "LICENSE.md", args.output / "json5-LICENSE.md")

@@ -37,8 +37,7 @@ nav { display: flex; align-items: center; gap: clamp(.8rem, 3vw, 2.5rem); }
 .theme svg { display: none; width: 100%; height: 100%; }
 .theme[data-current=light] .theme-sun, .theme[data-current=dark] .theme-moon { display: block; }
 .brand { display: inline-flex; align-items: center; gap: .7rem; font-size: 1.35rem; font-weight: 800; letter-spacing: -.035em; }
-.brand svg { width: 1.85rem; height: 1.75rem; flex: none; }
-.brand-source { color: var(--accent); }
+.brand img { flex: none; }
 main { width: min(1360px, calc(100% - 2.5rem)); margin: 1.65rem auto 2.5rem; }
 h1, h2, p { margin: 0; }
 h1 { font: inherit; }
