@@ -45,21 +45,21 @@
       <p>Run the installer from your repository root with Python 3.10 or newer.</p>
       <pre class="code" tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/forbish/contractor/main/install.sh | sh</code></pre>
       <p>It installs <code>tools/sync-vendored.py</code>, creates a starter manifest and drift workflow, and adds the Renovate preset when it can safely edit the configuration. Set the workflow’s push filter to your default branch if it differs from <code>main</code>. To replace an installed copy, set <code>VENDORED_REPLACE=1</code> for <code>sh</code>. Set <code>VENDORED_REF</code> to install an explicit ref.</p>
+      <p>Install the pinned YAML dependency in a Python virtual environment using the command printed by the installer.</p>
       <p>This manifest copies the licence file from a tagged GitHub repository.</p>
-      <pre class="code" tabindex="0"><code>{
-  "$schema": "https://raw.githubusercontent.com/forbish/contractor/main/schemas/contractor.schema.json",
-  "vendors": [
-    {
-      "id": "checkout-license",
-      "datasource": "github-releases",
-      "depName": "actions/checkout",
-      "versioning": "semver",
-      "currentValue": "v7.0.1",
-      "fetch": { "type": "github-tagged-files", "repo": "actions/checkout" },
-      "files": [{ "source": "LICENSE", "target": "vendor/checkout-LICENSE" }]
-    }
-  ]
-}</code></pre>
+      <pre class="code" tabindex="0"><code># yaml-language-server: $schema=https://raw.githubusercontent.com/forbish/contractor/main/schemas/contractor.schema.json
+vendors:
+  - id: checkout-license
+    datasource: github-releases
+    depName: actions/checkout
+    versioning: semver
+    currentValue: v7.0.1
+    fetch:
+      type: github-tagged-files
+      repo: actions/checkout
+    files:
+      - source: LICENSE
+        target: vendor/checkout-LICENSE</code></pre>
       <pre class="code" tabindex="0"><code>python3 tools/sync-vendored.py --id checkout-license
 python3 tools/sync-vendored.py --check</code></pre>
     </section>
