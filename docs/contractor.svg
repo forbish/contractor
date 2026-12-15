@@ -1,16 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 36" fill="none" stroke="#687783" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3 4v24M12 10h3v12h-3m11-12h-4v12h4"/>
-  <g stroke="#2c8556">
-    <path d="M29 16v16"/>
-    <g fill="#2c8556" stroke="none">
-      <circle cx="29" cy="16" r="2.5"/>
-      <circle cx="29" cy="32" r="2.5"/>
-    </g>
-    <path d="M29 16H5m4-4-4 4 4 4" stroke-width="2.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 92 1080 1080" role="img" aria-labelledby="title">
+  <title id="title">Contractor — shipping carton sealed with blue VENDOR tape</title>
+  <g stroke="#00164f" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#e1ac74" d="M168 425Q168 385 213 360L568 154Q624 122 680 154L1042 363Q1087 389 1087 427V815Q1087 868 1040 895L685 1105Q626 1141 567 1105L215 896Q168 869 168 815Z"/>
+    <path fill="none" d="M169 410Q164 438 206 463L594 692Q625 711 656 692L1049 460Q1088 437 1085 411M625 702V1121"/>
   </g>
-  <g fill="#687783" stroke="none">
-    <circle cx="3" cy="4" r="2.5"/>
-    <circle cx="3" cy="16" r="2.5"/>
-    <circle cx="3" cy="28" r="2.5"/>
+  <path fill="#00164f" d="M243 693L283 640 326 732 301 720V810L266 791V705ZM337 737L377 684 417 770 393 758V856L357 837V747ZM246 805L412 893V926L246 837Z"/>
+  <path fill="#003efa" d="M282 320L470 199 964 492V730L925 708 901 760 872 739 842 787 814 766 772 818V620Z"/>
+  <!-- Outlined lettering keeps the tape independent of installed fonts. -->
+  <g fill="#fff" fill-rule="evenodd">
+    <path d="M474 239L498 253 445 309 520 266 544 280 410 351 386 337Z"/>
+    <path d="M550 284L601 314 581 329 552 312 532 329 556 343 537 359 513 345 488 365 518 383 499 399 440 369Z"/>
+    <path d="M612 319L634 332 596 385 654 343 676 356 566 446 545 433 583 376 522 419 500 406Z"/>
+    <path d="M687 363L722 384Q755 403 718 433L678 465Q649 490 614 472L577 451ZM693 393L622 450 631 455Q641 460 654 449L698 413Q711 402 701 397Z"/>
+    <path d="M729 430Q760 404 794 423Q829 443 794 470L743 511Q714 536 680 517Q650 499 682 472ZM753 445L706 484Q693 494 704 499Q713 504 725 494L773 455Q785 445 774 440Q766 435 753 445Z"/>
+    <path d="M838 449L874 470Q903 487 870 513L858 522Q842 534 825 531L797 581 773 567 800 523 792 518 752 555 727 541ZM840 478L814 501 823 506Q831 511 841 503L852 494Q861 487 851 483Z"/>
   </g>
 </svg>

@@ -1,4 +1,4 @@
-# <img src="docs/contractor.svg" width="32" height="36" align="absmiddle" alt=""> Contractor
+# <img src="docs/contractor.svg" width="36" height="36" align="absmiddle" alt=""> Contractor
 
 A Renovate extension that keeps files from third-party vendors up to date in your repository. Renovate finds new versions, and Contractor copies the pinned files into Git and checks them for drift.
 

@@ -15,9 +15,13 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
         command.extend(["--ref", published_ref])
     subprocess.run(command, check=True)
 
-    assert {path.name for path in tmp_path.iterdir()} == {"index.html", "guide.html", "yaml.mjs", "json5.mjs", "json5-LICENSE.md", "yaml-LICENSE.txt", "js-yaml.esm.min.mjs.map"}
+    assert {path.name for path in tmp_path.iterdir()} == {"index.html", "guide.html", "contractor.svg", "yaml.mjs", "json5.mjs", "json5-LICENSE.md", "yaml-LICENSE.txt", "js-yaml.esm.min.mjs.map"}
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
     guide = (tmp_path / "guide.html").read_text(encoding="utf-8")
+    assert (tmp_path / "contractor.svg").read_bytes() == (builder.parents[1] / "docs/contractor.svg").read_bytes()
+    for page in (html, guide):
+        assert '<link rel="icon" type="image/svg+xml" href="contractor.svg">' in page
+        assert '<img src="contractor.svg"' in page
     assert 'href="guide.html"' in html
     assert 'href="./"' in guide
     assert "<style>" in guide

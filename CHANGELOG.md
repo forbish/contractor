@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Use the new Contractor carton logo in the README, setup wizard, manual and browser tabs.
+
 ## [1.0.2]
 
 <!-- vendored-release-source: 84cd068b8bce70e6801f9911e0e18061127f108b -->

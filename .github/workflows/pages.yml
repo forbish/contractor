@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - site/**
+      - docs/contractor.svg
       - examples/**
       - tools/build-pages.py
       - tools/sync-vendored.py
