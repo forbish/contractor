@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import http.client
 import json
+from io import StringIO
 import os
 import shutil
 import stat
@@ -23,8 +24,9 @@ from pathlib import Path, PurePosixPath
 from types import TracebackType
 from typing import Protocol, cast
 
-__version__ = "1.0.1"
-MANIFEST_PATH = Path("vendored.json")
+__version__ = "1.0.0"
+MANIFEST_PATH = Path("contractor.yml")
+LEGACY_MANIFEST_PATH = Path("vendored.json")
 EXECUTABLE_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
 DEFAULT_REF_TEMPLATE = "{{version}}"
 MAX_FETCH_ATTEMPTS = 3
@@ -353,13 +355,43 @@ def read_manifest(path: Path) -> str:
         raise SyncError(f"manifest not found: {path}") from exc
 
 
+def yaml_manifest():
+    try:
+        from ruamel.yaml import YAML
+    except ImportError as exc:
+        raise SyncError("YAML manifests require ruamel.yaml. Install the Contractor requirements first.") from exc
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    yaml.width = 4096
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    return yaml
+
+
+def decode_manifest(path: Path, text: str):
+    try:
+        return json.loads(text), None
+    except json.JSONDecodeError as exc:
+        if path.suffix == ".json":
+            raise SyncError(f"invalid JSON in {path}: {exc}") from exc
+    yaml = yaml_manifest()
+    from ruamel.yaml.error import YAMLError
+
+    try:
+        return yaml.load(text), yaml
+    except YAMLError as exc:
+        raise SyncError(f"invalid YAML in {path}: {exc}") from exc
+
+
+def default_manifest(root: Path) -> Path:
+    preferred = root / MANIFEST_PATH
+    legacy = root / LEGACY_MANIFEST_PATH
+    return legacy if not preferred.exists() and legacy.exists() else preferred
+
+
 def load_manifest(path: Path, *, text: str | None = None) -> Manifest:
     if text is None:
         text = read_manifest(path)
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise SyncError(f"invalid JSON in {path}: {exc}") from exc
+    payload, _ = decode_manifest(path, text)
     root = require_object(payload, "manifest")
     raw_vendors = require_list(root.get("vendors"), "vendors")
 
@@ -563,8 +595,9 @@ def manifest_with_digests(
     snapshot: str,
     vendor_id: str,
     digest_updates: dict[Path, tuple[str, str | None]],
+    path: Path,
 ) -> str:
-    raw = json.loads(snapshot)
+    raw, yaml = decode_manifest(path, snapshot)
     for vendor_entry in raw["vendors"]:
         if vendor_entry["id"] == vendor_id:
             for file_entry in vendor_entry["files"]:
@@ -575,7 +608,11 @@ def manifest_with_digests(
                     if source is not None:
                         file_entry["digestSource"] = source
             break
-    return json.dumps(raw, indent=2) + "\n"
+    if yaml is None:
+        return json.dumps(raw, indent=2) + "\n"
+    output = StringIO()
+    yaml.dump(raw, output)
+    return output.getvalue()
 
 
 @dataclass
@@ -650,7 +687,7 @@ def sync_vendor(
     manifest_path: Path | None = None,
     snapshot: ManifestSnapshot | None = None,
 ) -> list[Path]:
-    manifest_path = (manifest_path or repo_root / MANIFEST_PATH).resolve()
+    manifest_path = (manifest_path or default_manifest(repo_root)).resolve()
     if snapshot is None and not check:
         snapshot = ManifestSnapshot(manifest_path, read_manifest(manifest_path))
     replacements: dict[Path, Path] = {}
@@ -713,7 +750,7 @@ def sync_vendor(
         if snapshot is not None:
             updated = snapshot.text
             if digest_updates:
-                updated = manifest_with_digests(snapshot.text, vendor.id, digest_updates)
+                updated = manifest_with_digests(snapshot.text, vendor.id, digest_updates, manifest_path)
                 tmp = _stage_file(manifest_path, staging)
                 tmp.write_text(updated, encoding="utf-8")
                 shutil.copymode(manifest_path, tmp)
@@ -724,21 +761,22 @@ def sync_vendor(
     return list(replacements)
 
 
-STARTER_MANIFEST = """{
-  "$schema": "https://raw.githubusercontent.com/forbish/vendored/main/schemas/vendored.schema.json",
-  "vendors": []
-}
+MANIFEST_SCHEMA = "https://raw.githubusercontent.com/forbish/contractor/main/schemas/contractor.schema.json"
+STARTER_MANIFEST = f"""# yaml-language-server: $schema={MANIFEST_SCHEMA}
+$schema: {MANIFEST_SCHEMA}
+vendors: []
 """
 
-BOOTSTRAP_RENOVATE = """// Detect version updates. See the Vendored README for automatic refresh.
+
+BOOTSTRAP_RENOVATE = """// Detect version updates. See the Contractor README for automatic refresh.
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>forbish/vendored"]
+  "extends": ["github>forbish/contractor"]
 }
 """
 
 # The Renovate preset consumers extend to pull in the custom manager + presets.
-RENOVATE_PRESET = "github>forbish/vendored"
+RENOVATE_PRESET = "github>forbish/contractor"
 
 # Locations Renovate searches for a repository config, relative to repo root.
 RENOVATE_CONFIG_LOCATIONS = (
@@ -757,8 +795,8 @@ RENOVATE_CONFIG_LOCATIONS = (
     ".renovaterc.json5",
 )
 
-VENDORED_RELEASE_TAG = "v1.0.1"
-VENDORED_ACTION_REF = "a7df1724353ac8ee3cf78b61fbbeb8db1973fca1"
+VENDORED_RELEASE_TAG = "v0.0.0"
+VENDORED_ACTION_REF = "0000000000000000000000000000000000000000"
 BOOTSTRAP_WORKFLOW = """name: vendored-sync-check
 
 on:
@@ -779,7 +817,7 @@ jobs:
       - name: Verify vendored sources are in sync
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        uses: forbish/vendored@ACTION_REF
+        uses: forbish/contractor@ACTION_REF
 """.replace("ACTION_REF", VENDORED_ACTION_REF)
 
 
@@ -870,7 +908,8 @@ def write_bootstrap(root: Path) -> list[tuple[Path, str]]:
             raise
         actions.append((path, "wrote"))
 
-    ensure(root / MANIFEST_PATH, STARTER_MANIFEST)
+    if default_manifest(root) == root / MANIFEST_PATH:
+        ensure(root / MANIFEST_PATH, STARTER_MANIFEST)
     ensure(root / ".github" / "workflows" / "vendored-sync.yml", BOOTSTRAP_WORKFLOW)
 
     existing = find_renovate_config(root)
@@ -911,7 +950,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--manifest",
-        help="Path to the manifest file (default: <root>/vendored.json).",
+        help="Path to the manifest file (default: <root>/contractor.yml).",
     )
     parser.add_argument(
         "--bootstrap",
@@ -965,7 +1004,7 @@ def main(
             print(
                 f'wire: add "{RENOVATE_PRESET}" to the extends array in {cfg.as_posix()},'
             )
-            print("  See the Vendored README for hosted and self-hosted Renovate setup.")
+            print("  See the Contractor README for hosted and self-hosted Renovate setup.")
         else:
             assert cfg is not None
             print(f"wire: {action} {cfg.as_posix()}")
@@ -980,7 +1019,7 @@ def main(
     if urlopen is None:
         urlopen = default_urlopen
     manifest_path = (
-        Path(args.manifest).resolve() if args.manifest else repo_root / MANIFEST_PATH
+        Path(args.manifest).resolve() if args.manifest else default_manifest(repo_root)
     )
     manifest_path = manifest_path.resolve()
     with ExitStack() as locks:

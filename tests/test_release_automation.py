@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 AUTOMATION = runpy.run_path(str(ROOT / "tools/release-automation.py"))
 SHA = "a" * 40
 BOT = "forbish-vendored-release-pr-bot[bot]"
-REPO = "forbish/vendored"
+REPO = "forbish/contractor"
 
 
 @pytest.fixture

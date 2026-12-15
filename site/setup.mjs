@@ -1,10 +1,12 @@
+import { dump, load, JSON_SCHEMA } from 'js-yaml';
+
 const driftPath = '.github/workflows/vendored-sync.yml';
 const renovatePath = '.github/renovate.json5';
 const runnerPath = '.github/renovate-runner.json';
 const renovateWorkflowPath = '.github/workflows/renovate.yml';
 const cliTarget = 'vendor/vendored/sync-vendored.py';
 const reservedTargets = [
-  'vendored.json', 'tools/sync-vendored.py', driftPath, renovatePath, runnerPath, renovateWorkflowPath,
+  'contractor.yml', 'tools/sync-vendored.py', driftPath, renovatePath, runnerPath, renovateWorkflowPath,
 ];
 
 function relativePath(path) {
@@ -198,9 +200,9 @@ function validateImportedVendor(vendor) {
 export function importManifest(manifest, text) {
   let incoming;
   try {
-    incoming = JSON.parse(text);
+    incoming = load(text, { schema: JSON_SCHEMA });
   } catch {
-    throw new Error('Paste or choose a valid JSON manifest.');
+    throw new Error('Paste or choose a valid YAML or JSON manifest.');
   }
   if (!Array.isArray(incoming?.vendors)) {
     throw new Error('The manifest needs a vendors array with source IDs, fetch types and file targets.');
@@ -248,7 +250,7 @@ function withUnambiguousRenovateIds(manifest) {
 export function withCliCopy(manifest, settings, cliTag) {
   if (settings.mode !== 'self-hosted' || !settings.commitCli) return manifest;
   const entry = vendorEntry({
-    sourceType: 'github-tagged-files', repository: 'forbish/vendored', tag: cliTag,
+    sourceType: 'github-tagged-files', repository: 'forbish/contractor', tag: cliTag,
     source: 'tools/sync-vendored.py', target: cliTarget, executable: true,
   });
   entry.datasource = 'github-releases';
@@ -283,7 +285,7 @@ export function generateFiles(settings, templates, manifest = addFile({ vendors:
   // Escape the pattern operator and its escape character before YAML quoting.
   const branchPattern = branch.replace(/[\\+]/g, '\\$&');
   const files = {
-    'vendored.json': json({ $schema: templates.manifestSchema, ...manifest }),
+    'contractor.yml': dump({ $schema: templates.manifestSchema, ...manifest }, { schema: JSON_SCHEMA, noRefs: true, lineWidth: -1 }),
     [driftPath]: templates.drift.replace('branches: [main]', `branches: [${JSON.stringify(branchPattern)}]`),
   };
 
@@ -295,7 +297,7 @@ export function generateFiles(settings, templates, manifest = addFile({ vendors:
     const config = structuredClone(templates.selfHosted);
     const rule = config.packageRules.find(rule => rule.postUpgradeTasks);
     rule.postUpgradeTasks.fileFilters = [
-      'vendored.json', ...targets.map(target => normalizedTarget(target).replace(/[\\*?[\]{}()!+#@]/g, '\\$&')),
+      'contractor.yml', ...targets.map(target => normalizedTarget(target).replace(/[\\*?[\]{}()!+#@]/g, '\\$&')),
     ];
     files[renovatePath] = json(config);
     files[runnerPath] = templates.runner;

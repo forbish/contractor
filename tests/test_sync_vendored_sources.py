@@ -82,7 +82,7 @@ def url_vendor(target: str) -> dict:
 
 @pytest.mark.parametrize("other", ["./out", "out/sub"])
 def test_sync_rejects_overlapping_targets_before_downloading(tmp_path, other):
-    write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("out"), url_vendor(other)]})
+    write_json(tmp_path / "contractor.yml", {"vendors": [url_vendor("out"), url_vendor(other)]})
     with pytest.raises(ValueError, match="overlaps"):
         main([], repo_root=tmp_path, urlopen=lambda _: pytest.fail("unexpected download"))
 
@@ -90,7 +90,7 @@ def test_sync_rejects_overlapping_targets_before_downloading(tmp_path, other):
 @pytest.mark.skipif(os.name == "nt", reason="requires permission to create a symlink")
 @pytest.mark.parametrize("link_target", ["original", "out"])
 def test_sync_rejects_an_in_repository_symlink_destination(tmp_path, link_target):
-    write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("out")]})
+    write_json(tmp_path / "contractor.yml", {"vendors": [url_vendor("out")]})
     original = tmp_path / "original"
     original.write_bytes(b"original")
     (tmp_path / "out").symlink_to(link_target)
@@ -100,13 +100,13 @@ def test_sync_rejects_an_in_repository_symlink_destination(tmp_path, link_target
 
 
 def test_sync_records_digest_for_normalized_target(tmp_path):
-    write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("./out")]})
+    write_json(tmp_path / "contractor.yml", {"vendors": [url_vendor("./out")]})
     assert main([], repo_root=tmp_path, urlopen=lambda _: FakeResponse(b"updated")) == 0
     assert main(["--check"], repo_root=tmp_path) == 0
 
 
 def test_sync_rejects_directory_destination_before_downloading(tmp_path):
-    write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("out")]})
+    write_json(tmp_path / "contractor.yml", {"vendors": [url_vendor("out")]})
     (tmp_path / "out").mkdir()
     with pytest.raises(ValueError, match="regular file"):
         main([], repo_root=tmp_path, urlopen=lambda _: pytest.fail("unexpected download"))
@@ -114,7 +114,7 @@ def test_sync_rejects_directory_destination_before_downloading(tmp_path):
 
 @pytest.mark.skipif(os.name == "nt", reason="requires POSIX access permissions")
 def test_sync_preserves_permissions_when_replacing_file_content(tmp_path):
-    write_json(tmp_path / "vendored.json", {"vendors": [url_vendor("out")]})
+    write_json(tmp_path / "contractor.yml", {"vendors": [url_vendor("out")]})
     target = tmp_path / "out"
     target.write_bytes(b"original")
     target.chmod(0o600)
@@ -129,7 +129,7 @@ def test_sync_preserves_permissions_when_replacing_file_content(tmp_path):
     [(b"200 OK", b"12", "incomplete response"), (b"206 Partial Content", b"5", "partial response")],
 )
 def test_sync_rejects_partial_http_response(tmp_path, monkeypatch, status, length, message):
-    manifest = tmp_path / "vendored.json"
+    manifest = tmp_path / "contractor.yml"
     target = tmp_path / "out"
     write_json(manifest, {"vendors": [url_vendor("out")]})
     target.write_bytes(b"original")
@@ -152,7 +152,7 @@ def test_sync_rejects_partial_http_response(tmp_path, monkeypatch, status, lengt
 
 
 def test_sync_aborts_if_manifest_changes_while_fetching(tmp_path):
-    manifest = tmp_path / "vendored.json"
+    manifest = tmp_path / "contractor.yml"
     vendor = url_vendor("out")
     write_json(manifest, {"vendors": [vendor]})
 
@@ -203,7 +203,7 @@ def test_github_token_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_load_manifest_parses_supported_entries(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -309,7 +309,7 @@ def test_load_manifest_parses_supported_entries(tmp_path: Path) -> None:
 
 
 def test_load_manifest_rejects_invalid_tagged_file_entry(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -339,7 +339,7 @@ def test_load_manifest_rejects_invalid_tagged_file_entry(tmp_path: Path) -> None
 
 
 def test_load_manifest_rejects_target_paths_outside_repo(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -378,7 +378,7 @@ def test_resolve_target_rejects_git_metadata(tmp_path: Path, target: str) -> Non
 def test_load_manifest_rejects_source_paths_outside_upstream_ref(
     tmp_path: Path,
 ) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -409,7 +409,7 @@ def test_load_manifest_rejects_source_paths_outside_upstream_ref(
 
 
 def test_load_manifest_requires_versioning(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -440,7 +440,7 @@ def test_load_manifest_requires_versioning(tmp_path: Path) -> None:
 
 
 def test_load_manifest_requires_current_digest_for_ref_files(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -473,7 +473,7 @@ def test_load_manifest_requires_current_digest_for_ref_files(tmp_path: Path) -> 
 
 
 def test_plan_vendor_sync_builds_tagged_file_downloads(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -525,7 +525,7 @@ def test_plan_vendor_sync_builds_tagged_file_downloads(tmp_path: Path) -> None:
 
 
 def test_plan_vendor_sync_quotes_raw_github_url_path_parts(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -569,7 +569,7 @@ def test_plan_vendor_sync_quotes_raw_github_url_path_parts(tmp_path: Path) -> No
 def test_plan_vendor_sync_builds_ref_file_downloads_from_current_digest(
     tmp_path: Path,
 ) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -614,7 +614,7 @@ def test_plan_vendor_sync_builds_ref_file_downloads_from_current_digest(
 
 def test_sync_vendor_writes_tagged_files_as_exact_bytes(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -668,7 +668,7 @@ def test_sync_vendor_writes_release_asset_and_sets_executable_bit(
     tmp_path: Path, first_copy_current: bool,
 ) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -723,7 +723,7 @@ def test_sync_vendor_writes_release_asset_and_sets_executable_bit(
 @pytest.mark.parametrize("check", [False, True])
 def test_sync_vendor_handles_missing_declared_target(tmp_path: Path, check: bool) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -773,7 +773,7 @@ def test_sync_vendor_handles_missing_declared_target(tmp_path: Path, check: bool
 
 def test_sync_vendor_check_detects_content_drift(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -818,7 +818,7 @@ def test_sync_vendor_check_detects_content_drift(tmp_path: Path) -> None:
 @pytest.mark.skipif(os.name == "nt", reason="requires POSIX executable bits")
 def test_sync_vendor_check_detects_missing_executable_bit(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -855,7 +855,7 @@ def test_sync_vendor_check_detects_missing_executable_bit(tmp_path: Path) -> Non
 
 
 def test_manifest_vendor_selection_rejects_unknown_ids(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -908,7 +908,7 @@ RENOVATE_URL_VENDOR = {
 
 
 def test_load_manifest_parses_url_files_entry(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
 
     manifest = load_manifest(manifest_path)
@@ -931,7 +931,7 @@ def test_load_manifest_parses_url_files_entry(tmp_path: Path) -> None:
 
 
 def test_load_manifest_rejects_url_files_entry_without_url(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -954,7 +954,7 @@ def test_load_manifest_rejects_url_files_entry_without_url(tmp_path: Path) -> No
 
 
 def test_load_manifest_rejects_url_files_entry_without_digest(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -978,7 +978,7 @@ def test_load_manifest_rejects_url_files_entry_without_digest(tmp_path: Path) ->
 
 def test_sync_vendor_url_files_writes_changed_content(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
     manifest = load_manifest(manifest_path)
 
@@ -1009,7 +1009,7 @@ def test_sync_vendor_url_files_writes_changed_content(tmp_path: Path) -> None:
         repo_root / ".vscode/schemas/renovate-global-schema.json"
     ).read_bytes() == upstream_global
 
-    updated_manifest = json.loads((repo_root / "vendored.json").read_text())
+    updated_manifest = json.loads((repo_root / "contractor.yml").read_text())
     files = updated_manifest["vendors"][0]["files"]
     import hashlib as _hashlib
 
@@ -1023,7 +1023,7 @@ def test_sync_vendor_url_files_writes_changed_content(tmp_path: Path) -> None:
 
 def test_sync_vendor_url_files_no_op_when_content_unchanged(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
     manifest = load_manifest(manifest_path)
 
@@ -1036,7 +1036,7 @@ def test_sync_vendor_url_files_no_op_when_content_unchanged(tmp_path: Path) -> N
     touch(
         repo_root / ".vscode/schemas/renovate-global-schema.json", b"global-content\n"
     )
-    original_manifest = (repo_root / "vendored.json").read_bytes()
+    original_manifest = (repo_root / "contractor.yml").read_bytes()
 
     sync_vendor(
         repo_root,
@@ -1046,14 +1046,14 @@ def test_sync_vendor_url_files_no_op_when_content_unchanged(tmp_path: Path) -> N
     )
 
     # Manifest should be untouched when nothing changed
-    assert (repo_root / "vendored.json").read_bytes() == original_manifest
+    assert (repo_root / "contractor.yml").read_bytes() == original_manifest
 
 
 def test_sync_vendor_url_files_restores_local_content_when_upstream_is_unchanged(
     tmp_path: Path,
 ) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
     manifest = load_manifest(manifest_path)
 
@@ -1086,7 +1086,7 @@ def test_sync_vendor_url_files_restores_local_content_when_upstream_is_unchanged
 
 def test_sync_vendor_url_files_check_is_local_only(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
     manifest = load_manifest(manifest_path)
 
@@ -1114,7 +1114,7 @@ def test_sync_vendor_url_files_check_is_local_only(tmp_path: Path) -> None:
 
 def test_sync_vendor_url_files_check_detects_content_drift(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
     manifest = load_manifest(manifest_path)
 
@@ -1135,7 +1135,7 @@ def test_sync_vendor_url_files_check_detects_content_drift(tmp_path: Path) -> No
 
 def test_sync_vendor_url_files_updates_only_changed_file(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
     manifest = load_manifest(manifest_path)
 
@@ -1176,7 +1176,7 @@ def test_sync_vendor_url_files_updates_only_changed_file(tmp_path: Path) -> None
 @pytest.mark.skipif(os.name == "nt", reason="requires POSIX executable bits")
 def test_sync_vendor_url_files_sets_executable_bit(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     payload_old = b"#!/bin/sh\nold\n"
     payload_new = b"#!/bin/sh\nnew\n"
     vendor = {
@@ -1212,7 +1212,7 @@ def test_sync_vendor_url_files_check_detects_missing_executable_bit(
     tmp_path: Path,
 ) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     payload = b"#!/bin/sh\nold\n"
     vendor = {
         "id": "exec-script",
@@ -1246,7 +1246,7 @@ def test_sync_vendor_url_files_restores_executable_bit_when_content_is_unchanged
     tmp_path: Path,
 ) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     payload = b"#!/bin/sh\nold\n"
     vendor = {
         "id": "exec-script",
@@ -1281,7 +1281,7 @@ def test_sync_vendor_url_files_restores_executable_bit_when_content_is_unchanged
 
 
 def test_select_raises_when_id_filtered_by_fetch_type(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -1313,7 +1313,7 @@ def test_select_raises_when_id_filtered_by_fetch_type(tmp_path: Path) -> None:
 
 
 def test_select_resolves_dep_name_and_package_name(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -1364,7 +1364,7 @@ def test_select_resolves_dep_name_and_package_name(tmp_path: Path) -> None:
 
 
 def test_select_dep_name_matching_multiple_vendors(tmp_path: Path) -> None:
-    manifest_path = tmp_path / "vendored.json"
+    manifest_path = tmp_path / "contractor.yml"
     write_json(
         manifest_path,
         {
@@ -1407,7 +1407,7 @@ def test_main_prints_no_changes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo_root = tmp_path
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
 
     touch(repo_root / ".vscode/schemas/renovate-schema.json", b"schema-content\n")
@@ -1435,7 +1435,7 @@ def test_main_prints_updated_paths(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo_root = tmp_path
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
 
     touch(repo_root / ".vscode/schemas/renovate-schema.json", b"schema-content\n")
@@ -1462,7 +1462,7 @@ def test_main_prints_updated_paths(
 
 def test_main_with_unknown_id_raises_selection_error(tmp_path: Path) -> None:
     repo_root = tmp_path
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [RENOVATE_URL_VENDOR]})
 
     with pytest.raises(SelectionError, match="unknown vendor id"):
@@ -1500,7 +1500,7 @@ def test_check_validates_new_pin_against_upstream(tmp_path: Path, legacy: bool) 
     vendor["currentValue"] = "v2.2.0"
     if legacy:
         del vendor["files"][0]["digestSource"]
-    path = tmp_path / "vendored.json"
+    path = tmp_path / "contractor.yml"
     write_json(path, payload)
     target = tmp_path / "stacks/cfg.toml"
     touch(target, old)
@@ -1523,7 +1523,7 @@ def test_failed_multi_file_sync_restores_targets_and_manifest(
     payload = _github_manifest_with_digest(old)
     files = payload["vendors"][0]["files"]
     files.append({**files[0], "source": "other.toml", "target": "new/sub/other.toml"})
-    path = tmp_path / "vendored.json"
+    path = tmp_path / "contractor.yml"
     write_json(path, payload)
     before = path.read_bytes()
     first, second = (tmp_path / file["target"] for file in files)
@@ -1559,7 +1559,7 @@ def test_failed_multi_file_sync_restores_targets_and_manifest(
         assert not (tmp_path / "new").exists()
     assert path.read_bytes() == before
     assert {p.name for p in tmp_path.iterdir()} == (
-        {"new", "stacks", "vendored.json"} if existing_target else {"stacks", "vendored.json"}
+        {"new", "stacks", "contractor.yml"} if existing_target else {"stacks", "contractor.yml"}
     )
     assert sorted(p.name for p in first.parent.iterdir()) == ["cfg.toml"]
 
@@ -1569,7 +1569,7 @@ def test_fetch_retries_on_transient_url_error(
 ) -> None:
     monkeypatch.setattr(module.time, "sleep", lambda *_: None)
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [GITHUB_VENDOR]})
     manifest = load_manifest(manifest_path)
     content = b"komodo config\n"
@@ -1594,7 +1594,7 @@ def test_fetch_gives_up_after_max_attempts(
 ) -> None:
     monkeypatch.setattr(module.time, "sleep", lambda *_: None)
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [GITHUB_VENDOR]})
     manifest = load_manifest(manifest_path)
     touch(repo_root / "stacks/cfg.toml", b"old\n")
@@ -1618,7 +1618,7 @@ def test_fetch_does_not_retry_client_error(
 ) -> None:
     monkeypatch.setattr(module.time, "sleep", lambda *_: None)
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [GITHUB_VENDOR]})
     manifest = load_manifest(manifest_path)
     touch(repo_root / "stacks/cfg.toml", b"old\n")
@@ -1639,7 +1639,7 @@ def test_fetch_does_not_retry_client_error(
 
 def test_sync_vendor_github_check_is_offline_when_digest_stored(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     content = b"komodo config\n"
     write_json(manifest_path, _github_manifest_with_digest(content))
     manifest = load_manifest(manifest_path)
@@ -1653,7 +1653,7 @@ def test_sync_vendor_github_check_is_offline_when_digest_stored(tmp_path: Path) 
 
 def test_sync_vendor_github_check_detects_drift_offline(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, _github_manifest_with_digest(b"komodo config\n"))
     manifest = load_manifest(manifest_path)
     touch(repo_root / "stacks/cfg.toml", b"tampered\n")
@@ -1669,7 +1669,7 @@ def test_sync_vendor_github_check_detects_drift_offline(tmp_path: Path) -> None:
 
 def test_sync_vendor_github_stores_digest_on_write(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
-    manifest_path = repo_root / "vendored.json"
+    manifest_path = repo_root / "contractor.yml"
     write_json(manifest_path, {"vendors": [GITHUB_VENDOR]})
     manifest = load_manifest(manifest_path)
     content = b"komodo config\n"
@@ -1743,7 +1743,7 @@ def test_main_sync_reports_updated_manifest_outside_root(tmp_path: Path, capsys)
 
 
 def test_main_root_override(tmp_path: Path) -> None:
-    write_json(tmp_path / "vendored.json", {"vendors": [RENOVATE_URL_VENDOR]})
+    write_json(tmp_path / "contractor.yml", {"vendors": [RENOVATE_URL_VENDOR]})
     touch(tmp_path / ".vscode/schemas/renovate-schema.json", b"schema-content\n")
     touch(tmp_path / ".vscode/schemas/renovate-global-schema.json", b"global-content\n")
 
@@ -1790,23 +1790,23 @@ def test_redirect_handler_strips_authorization_cross_origin(redirect) -> None:
 def test_write_bootstrap_creates_files(tmp_path: Path) -> None:
     actions = dict(module.write_bootstrap(tmp_path))
 
-    manifest = tmp_path / "vendored.json"
+    manifest = tmp_path / "contractor.yml"
     renovate = tmp_path / ".github" / "renovate.json5"
     workflow = tmp_path / ".github" / "workflows" / "vendored-sync.yml"
     assert actions[manifest] == "wrote"
     assert actions[renovate] == "wrote"
     assert actions[workflow] == "wrote"
-    assert "github>forbish/vendored" in renovate.read_text()
+    assert "github>forbish/contractor" in renovate.read_text()
     assert "postUpgradeTasks" not in renovate.read_text()
     workflow_text = workflow.read_text()
-    assert re.search(r"uses: forbish/vendored@[0-9a-f]{40}\b", workflow_text)
+    assert re.search(r"uses: forbish/contractor@[0-9a-f]{40}\b", workflow_text)
     assert "tools/sync-vendored.py" not in workflow_text
 
 
 def test_write_bootstrap_seeds_valid_starter_manifest(tmp_path: Path) -> None:
     module.write_bootstrap(tmp_path)
 
-    parsed = module.load_manifest(tmp_path / "vendored.json")
+    parsed = module.load_manifest(tmp_path / "contractor.yml")
     assert not parsed.vendors
     assert main(["--root", str(tmp_path), "--check"]) == 0
 
@@ -1818,14 +1818,14 @@ def test_write_bootstrap_is_idempotent(tmp_path: Path) -> None:
 
     actions = dict(module.write_bootstrap(tmp_path))
 
-    assert actions[tmp_path / "vendored.json"] == "skipped"
+    assert actions[tmp_path / "contractor.yml"] == "skipped"
     assert actions[renovate] == "skipped"
     # The user's edits survive a re-run.
     assert renovate.read_text() == "// user edits\n{}\n"
 
 
 def test_bootstrap_skips_a_manifest_created_during_setup(tmp_path, monkeypatch):
-    manifest = tmp_path / "vendored.json"
+    manifest = tmp_path / "contractor.yml"
     original = '{"vendors":[],"createdBy":"another process"}'
     open_path = Path.open
 
@@ -1881,7 +1881,7 @@ def test_ensure_renovate_preset_inserts_into_plain_json(tmp_path: Path) -> None:
     assert result == cfg
     assert action == "updated"
     assert json.loads(cfg.read_text(encoding="utf-8")) == {
-        **data, "extends": ["config:recommended", "github>forbish/vendored"],
+        **data, "extends": ["config:recommended", "github>forbish/contractor"],
     }
 
 
@@ -1907,12 +1907,12 @@ def test_ensure_renovate_preset_creates_extends_when_absent(tmp_path: Path) -> N
     _, action = module.ensure_renovate_preset(tmp_path)
 
     assert action == "updated"
-    assert json.loads(cfg.read_text())["extends"] == ["github>forbish/vendored"]
+    assert json.loads(cfg.read_text())["extends"] == ["github>forbish/contractor"]
 
 
 def test_ensure_renovate_preset_unchanged_when_present(tmp_path: Path) -> None:
     cfg = tmp_path / "renovate.json"
-    cfg.write_text(json.dumps({"extends": ["github>forbish/vendored"]}))
+    cfg.write_text(json.dumps({"extends": ["github>forbish/contractor"]}))
 
     _, action = module.ensure_renovate_preset(tmp_path)
 
@@ -1930,13 +1930,13 @@ def test_ensure_renovate_preset_manual_for_json5(tmp_path: Path) -> None:
     assert action == "manual"
     # The file must be left untouched.
     assert "config:recommended" in cfg.read_text()
-    assert "forbish/vendored" not in cfg.read_text()
+    assert "forbish/contractor" not in cfg.read_text()
 
 
 @pytest.mark.parametrize("name", ["renovate.json", "renovate.jsonc"])
 def test_wire_leaves_json_with_comments_for_manual_edit(tmp_path: Path, name: str) -> None:
     cfg = tmp_path / name
-    content = '// github>forbish/vendored\n{}\n'
+    content = '// github>forbish/contractor\n{}\n'
     cfg.write_text(content)
 
     assert module.ensure_renovate_preset(tmp_path) == (cfg, "manual")
@@ -1961,7 +1961,7 @@ def test_main_wire_updates_plain_json(tmp_path: Path, monkeypatch) -> None:
 
     assert rc == 0
     data = json.loads((tmp_path / "renovate.json").read_text())
-    assert data["extends"] == ["github>forbish/vendored"]
+    assert data["extends"] == ["github>forbish/contractor"]
 
 
 def test_main_bootstrap_defaults_to_cwd(tmp_path: Path, monkeypatch) -> None:
@@ -1969,6 +1969,25 @@ def test_main_bootstrap_defaults_to_cwd(tmp_path: Path, monkeypatch) -> None:
     rc = main(["--bootstrap"])
 
     assert rc == 0
-    assert (tmp_path / "vendored.json").exists()
+    assert (tmp_path / "contractor.yml").exists()
     assert (tmp_path / ".github" / "renovate.json5").exists()
     assert (tmp_path / ".github" / "workflows" / "vendored-sync.yml").exists()
+
+
+def test_yaml_digest_update_preserves_comments(tmp_path: Path) -> None:
+    path = tmp_path / "contractor.yml"
+    snapshot = """# Keep this manifest note
+vendors:
+  - id: example
+    fetch:
+      type: url-files
+    files:
+      - url: https://example.com/example
+        target: example.txt  # Keep this line note
+"""
+    digest = "sha256:" + "0" * 64
+    updated = module.manifest_with_digests(snapshot, "example", {Path("example.txt"): (digest, None)}, path)
+    assert "# Keep this manifest note" in updated
+    assert "# Keep this line note" in updated
+    assert digest in updated
+    assert load_manifest(path, text=updated).vendors[0].files[0].digest == digest

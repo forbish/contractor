@@ -1,4 +1,4 @@
-# Generate this workflow with the setup wizard to fill in the Vendored CLI pin.
+# Generate this workflow with the setup wizard to fill in the Contractor CLI pin.
 name: Renovate
 
 on:
@@ -17,14 +17,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Vendored for Renovate
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Install Contractor for Renovate
         run: |
-          curl -fsSL https://raw.githubusercontent.com/forbish/vendored/VENDORED_CLI_REF/tools/sync-vendored.py -o "$RUNNER_TEMP/sync-vendored"
-          chmod 755 "$RUNNER_TEMP/sync-vendored"
+          runtime="$RUNNER_TEMP/contractor"
+          mkdir -p "$runtime"
+          curl -fsSL "https://raw.githubusercontent.com/forbish/contractor/VENDORED_CLI_REF/tools/sync-vendored.py" -o "$runtime/sync-vendored"
+          curl -fsSL "https://raw.githubusercontent.com/forbish/contractor/VENDORED_CLI_REF/requirements.txt" -o "$runtime/requirements.txt"
+          python3 -m pip install --no-compile --target "$runtime" -r "$runtime/requirements.txt"
+          chmod 755 "$runtime/sync-vendored"
       - uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
         with:
           configurationFile: .github/renovate-runner.json
-          docker-volumes: /tmp:/tmp;${{ runner.temp }}/sync-vendored:/usr/local/bin/sync-vendored:ro
+          docker-volumes: /tmp:/tmp;${{ runner.temp }}/contractor:/opt/contractor:ro
           token: ${{ secrets.RENOVATE_TOKEN }}

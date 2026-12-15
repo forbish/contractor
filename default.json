@@ -1,13 +1,13 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "description": "Track upstream versions declared in vendored.json. Refresh the files with the sync tool, or use the self-hosted example to refresh them in Renovate PRs.",
+    "description": "Track upstream versions declared in contractor.yml. Refresh the files with the sync tool, or use the self-hosted example to refresh them in Renovate PRs.",
     "customManagers": [
         {
             "customType": "jsonata",
             "description": "Track manifest-driven vendored sources",
-            "fileFormat": "json",
+            "fileFormat": "yaml",
             "managerFilePatterns": [
-                "/^vendored\\.json$/"
+                "/^contractor\\.yml$/"
             ],
             "matchStrings": [
                 "($vendors := vendors; $vendors[trackUpdates != false or $not($exists(trackUpdates))].($id := id; { \"depName\": depName, \"packageName\": packageName, \"depType\": $count($vendors[id = $id or depName = $id or packageName = $id]) = 1 ? $id, \"datasource\": datasource, \"currentValue\": currentValue, \"currentDigest\": currentDigest, \"versioning\": versioning, \"extractVersion\": extractVersion }))"

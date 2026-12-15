@@ -15,7 +15,7 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
         command.extend(["--ref", published_ref])
     subprocess.run(command, check=True)
 
-    assert {path.name for path in tmp_path.iterdir()} == {"index.html", "guide.html"}
+    assert {path.name for path in tmp_path.iterdir()} == {"index.html", "guide.html", "yaml.mjs", "yaml-LICENSE.txt", "js-yaml.esm.min.mjs.map"}
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
     guide = (tmp_path / "guide.html").read_text(encoding="utf-8")
     assert 'href="guide.html"' in html
@@ -27,7 +27,7 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert templates is not None
     config = json.loads(templates[1])
     assert "branches: [main]" in config["drift"]
-    action_pin = re.search(r"uses: forbish/vendored@([0-9a-f]{40})\b", config["drift"])
+    action_pin = re.search(r"uses: forbish/contractor@([0-9a-f]{40})\b", config["drift"])
     assert action_pin is not None
     installer = (builder.parents[1] / "install.sh").read_text(encoding="utf-8")
     release_tag = re.search(r'^RELEASE_TAG="([^"]+)"$', installer, re.M)
@@ -38,12 +38,12 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert "tools/sync-vendored.py" not in config["drift"]
     assert config["cliUrl"].endswith(f"/{action_pin[1]}/tools/sync-vendored.py")
     command = config["selfHosted"]["packageRules"][0]["postUpgradeTasks"]["commands"][0]
-    assert command == "python3 /usr/local/bin/sync-vendored --root . --id={{{depType}}}"
+    assert command == "python3 /opt/contractor/sync-vendored --root . --id={{{depType}}}"
     allowed, = json.loads(config["runner"])["allowedCommands"]
-    assert re.fullmatch(allowed, command.replace("{{{depType}}}", "vendored-forbish/vendored"))
-    assert not re.fullmatch(allowed, "python3 tools/sync-vendored.py --id=forbish/vendored")
+    assert re.fullmatch(allowed, command.replace("{{{depType}}}", "vendored-forbish/contractor"))
+    assert not re.fullmatch(allowed, "python3 tools/sync-vendored.py --id=forbish/contractor")
     assert config["cliUrl"] in config["renovateWorkflow"]
-    assert ":/usr/local/bin/sync-vendored:ro" in config["renovateWorkflow"]
+    assert ":/opt/contractor:ro" in config["renovateWorkflow"]
     assert 'name="commitCli"' in html
     assert 'function generateFiles' in html
     assert '<script type="module" src=' not in html

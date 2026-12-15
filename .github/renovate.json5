@@ -2,7 +2,7 @@
   // Renovate config for THIS repository (distinct from the consumer-facing
   // preset in /default.json). Keeps workflow dependencies current and
   // pins GitHub Actions to commit SHAs. The $schema is the locally vendored copy
-  // (see vendored.json) rather than the live URL — dogfooding the sync tool.
+  // (see contractor.yml) rather than the live URL — dogfooding the sync tool.
   "$schema": "./renovate-schema.json",
   "extends": [
     "config:recommended",

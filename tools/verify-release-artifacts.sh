@@ -2,7 +2,7 @@
 set -eu
 
 dir="."
-repo="forbish/vendored"
+repo="forbish/contractor"
 tag=""
 skip_attestation="false"
 attestation_bundle=""
@@ -15,7 +15,7 @@ Verify release artifacts produced by this repository's release workflow.
 
 Options:
   --dir <path>              Directory containing release artifacts (default: .)
-  --repo <owner/repo>       GitHub repository (default: forbish/vendored)
+  --repo <owner/repo>       GitHub repository (default: forbish/contractor)
   --tag <tag>               Release tag (example: v1.0.0). Required.
   --skip-attestation        Skip GitHub attestation verification
   --attestation-bundle <path>   Verify a local GitHub attestation bundle

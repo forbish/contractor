@@ -1,28 +1,29 @@
-# Developing Vendored
+# Developing Contractor
 
 ## Project layout
 
 | Path                                                                | Purpose                                                  |
 | ------------------------------------------------------------------- | -------------------------------------------------------- |
 | [`tools/sync-vendored.py`](tools/sync-vendored.py)                  | Python CLI, manifest validation, sync and drift checks   |
-| [`schemas/vendored.schema.json`](schemas/vendored.schema.json)      | Published manifest schema                                |
+| [`schemas/contractor.schema.json`](schemas/contractor.schema.json)      | Published manifest schema                                |
 | [`default.json`](default.json) and [`examples/`](examples/)         | Consumer-facing Renovate preset and self-hosted examples |
 | [`site/`](site/) and [`tools/build-pages.py`](tools/build-pages.py) | Wizard and user manual on GitHub Pages                   |
-| [`docs/sync-paths.mmd`](docs/sync-paths.mmd)                        | Mermaid source for the README diagram                    |
 
 ## Run checks locally
 
-Use Python 3.10 or newer with pytest, Node.js, and ShellCheck. Run the Python tests on a POSIX filesystem to exercise the executable-bit behavior.
+Use Python 3.10 or newer with pytest, Node.js, and ShellCheck. Install the YAML dependencies before running the checks. Run the Python tests on a POSIX filesystem to exercise the executable-bit behavior.
 
 The managed Python runtime follows the default Python shipped by our chosen Ubuntu LTS baseline. It is Python 3.12 from Ubuntu 24.04 LTS today. The composite Action and project workflows select the minor version so `setup-python` can use a current patch. Renovate allows patch releases within the selected minor for each job. CI also tests Python 3.10 during the Ubuntu 22.04 LTS transition. Announce any increase to the CLI minimum before updating the compatibility job, and review the 3.10 floor when Ubuntu 22.04 standard support ends on 31 May 2027. [Ubuntu Python versions](https://ubuntu.com/developers/docs/reference/availability/python/) · [Ubuntu 22.04 support lifecycle](https://ubuntu.com/22-04)
 
 ```sh
+python3 -m pip install -r requirements.txt pytest
+npm ci --ignore-scripts
 python3 -m pytest tests/ -q
 node --test tests/test_setup_wizard.mjs
 shellcheck install.sh tools/verify-release-artifacts.sh
 ```
 
-The repository’s own `vendored.json` tracks the Renovate schema and the release contract copied from `repo-template`. Run `python3 tools/sync-vendored.py --check` to verify the copies. Review changes to the release contract and update its source pin and copies together.
+The repository’s own `contractor.yml` tracks the Renovate schema and the release contract copied from `repo-template`. Run `python3 tools/sync-vendored.py --check` to verify the copies. Review changes to the release contract and update its source pin and copies together.
 
 Trunk is available for local linting. CI validates the Renovate configs with the version pinned in the CI workflow.
 
@@ -35,7 +36,7 @@ python3 -m http.server --directory /tmp/vendored-pages 8000
 
 Open `http://localhost:8000/` for the wizard or `/guide.html` for the manual. The build uses the same stylesheet for both pages and bundles the wizard’s templates and JavaScript into its page.
 
-Edit the Mermaid source to change the README diagram. The [publish workflow](.github/workflows/diagram.yml) renders it on changes to that file on `main` and publishes the SVG to `diagram-assets`.
+Edit the Mermaid block under [How updates flow](README.md#how-updates-flow) to change the diagram. Run [Export sync diagram](.github/workflows/diagram.yml) when you need a standalone SVG. The workflow uploads the SVG and Mermaid source together as a downloadable artifact.
 
 ## Release maintenance
 
@@ -45,10 +46,10 @@ The release reconciler processes the current green `main` commit after CI and se
 
 The scoped Publisher App creates the protected tag from the release PR merge after the exact `test`, `lint`, `build-archives`, `codeql`, and `pip-audit` checks succeed. If main advances first, the reconciler prepares refreshed numbered notes for the same version and checks the new candidate. An existing unpublished tag is reserved for its original commit. The tag API cannot reserve a tag and check the main tip atomically. Automatic publication stops if the tag is stale at workflow admission. For interrupted publication or a tag without a run, review the reserved SHA and dispatch the release workflow on that same tag with `gh workflow run release.yml --ref TAG`. Recovery still verifies reviewed history, the required checks, the version and the release assets.
 
-The [release workflow](.github/workflows/release.yml) validates the numbered changelog and CLI version before packaging. It builds the archives and SBOM, signs and attests the checksums, verifies them, then publishes the assets. The promotion PR updates the installer and wizard pins together after verifying the immutable release. A pin-only promotion still runs normal CI and the archive build. It does not start another release. See the [user manual](https://forbish.github.io/vendored/guide.html#verify-release) for public verification.
+The [release workflow](.github/workflows/release.yml) validates the numbered changelog and CLI version before packaging. It builds the archives and SBOM, signs and attests the checksums, verifies them, then publishes the assets. The promotion PR updates the installer and wizard pins together after verifying the immutable release. A pin-only promotion still runs normal CI and the archive build. It does not start another release. See the [user manual](https://forbish.github.io/contractor/guide.html#verify-release) for public verification.
 
 ### Repository setup and recovery
 
 Keep `RELEASE_AUTOMATION_ENABLED` set to `true` for continuous delivery. Set it to `false` to pause the publisher while CI continues. Use **Release automation → reconcile** to reconsider the current checked `main` after a pause or transient failure.
 
-Use two private Apps installed only on Vendored. The main-only `release-pr` environment holds `RELEASE_PR_APP_CLIENT_ID` and `RELEASE_PR_APP_PRIVATE_KEY` for the Release PR Bot. It has Contents and Pull requests read/write and no ruleset bypass. The main-only `release-tag` environment holds `RELEASE_TAG_APP_CLIENT_ID` and `RELEASE_TAG_APP_PRIVATE_KEY` for the Publisher, which has Contents read/write and bypasses only release-tag creation. Set `RELEASE_PR_APP_SLUG` in `release-tag` to the installed PR App slug without `[bot]`. The workflow's built-in token reads the required check results before either App receives a write token.
+Use two private Apps installed only on Contractor. The main-only `release-pr` environment holds `RELEASE_PR_APP_CLIENT_ID` and `RELEASE_PR_APP_PRIVATE_KEY` for the Release PR Bot. It has Contents and Pull requests read/write and no ruleset bypass. The main-only `release-tag` environment holds `RELEASE_TAG_APP_CLIENT_ID` and `RELEASE_TAG_APP_PRIVATE_KEY` for the Publisher, which has Contents read/write and bypasses only release-tag creation. Set `RELEASE_PR_APP_SLUG` in `release-tag` to the installed PR App slug without `[bot]`. The workflow's built-in token reads the required check results before either App receives a write token.

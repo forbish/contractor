@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Set up Vendored, choose a sync mode, and verify releases.">
-  <title>Vendored user manual</title>
+  <meta name="description" content="Set up Contractor, choose a sync mode, and verify releases.">
+  <title>Contractor user manual</title>
   <!-- wizard-styles -->
 </head>
 <body>
   <header>
-    <a class="brand" href="./">Vendored</a>
+    <a class="brand" href="./">Contractor</a>
     <nav aria-label="Project">
       <a href="./">Setup wizard</a>
-      <a href="https://github.com/forbish/vendored">GitHub</a>
+      <a href="https://github.com/forbish/contractor">GitHub</a>
     </nav>
   </header>
   <main class="manual">
     <h1>User manual</h1>
-    <p class="intro">Keep a reviewed copy of an upstream script, configuration file, or schema in your own Git history. The manifest tells Vendored what to fetch, where to put it, and which bytes CI should expect.</p>
+    <p class="intro">Keep a reviewed copy of an upstream script, configuration file, or schema in your own Git history. The manifest tells Contractor what to fetch, where to put it, and which bytes CI should expect.</p>
     <nav aria-label="On this page">
       <ul>
         <li><a href="#setup">First sync</a></li>
@@ -25,17 +25,17 @@
         <li><a href="#sources">File sources</a></li>
         <li><a href="#renovate">Update modes</a></li>
         <li><a href="#drift">How drift checks work</a></li>
-        <li><a href="#verify-release">Verify a Vendored release</a></li>
+        <li><a href="#verify-release">Verify a Contractor release</a></li>
       </ul>
     </nav>
 
     <section aria-labelledby="setup">
       <h2 id="setup">First sync</h2>
-      <p>Python 3.12 is the recommended runtime. It is the <a href="https://ubuntu.com/developers/docs/reference/availability/python/">default in Ubuntu 24.04 LTS</a>, which Vendored uses as its runtime baseline. The CLI still supports Python 3.10 for users on Ubuntu 22.04 LTS while they upgrade. Python.org ended support for 3.10 in October 2026, so use an interpreter that continues to receive security updates from your operating system vendor, or upgrade to a maintained Python version.</p>
+      <p>Python 3.12 is the recommended runtime. It is the <a href="https://ubuntu.com/developers/docs/reference/availability/python/">default in Ubuntu 24.04 LTS</a>, which Contractor uses as its runtime baseline. The CLI still supports Python 3.10 for users on Ubuntu 22.04 LTS while they upgrade. Python.org ended support for 3.10 in October 2026, so use an interpreter that continues to receive security updates from your operating system vendor, or upgrade to a maintained Python version.</p>
       <ol>
-        <li>Open the <a href="./">setup wizard</a>. Import your existing <code>vendored.json</code> if you have one, then pick the upstream files, local destinations, and update mode.</li>
+        <li>Open the <a href="./">setup wizard</a>. Import your existing <code>contractor.yml</code> if you have one, then pick the upstream files, local destinations, and update mode.</li>
         <li>Save the generated files at the paths shown. Merge the generated settings into any existing Renovate configuration.</li>
-        <li>Run the wizard’s sync command with Python 3.10 or newer. It uses the same pinned Vendored CLI as the generated drift workflow.</li>
+        <li>Run the wizard’s sync command with Python 3.10 or newer. It uses the same pinned Contractor CLI as the generated drift workflow.</li>
         <li>Review and commit the manifest, synchronized files, and workflow together.</li>
       </ol>
     </section>
@@ -43,11 +43,11 @@
     <section aria-labelledby="manual-setup">
       <h2 id="manual-setup">Set up from the terminal</h2>
       <p>Run the installer from your repository root with Python 3.10 or newer.</p>
-      <pre class="code" tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/forbish/vendored/main/install.sh | sh</code></pre>
+      <pre class="code" tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/forbish/contractor/main/install.sh | sh</code></pre>
       <p>It installs <code>tools/sync-vendored.py</code>, creates a starter manifest and drift workflow, and adds the Renovate preset when it can safely edit the configuration. Set the workflow’s push filter to your default branch if it differs from <code>main</code>. To replace an installed copy, set <code>VENDORED_REPLACE=1</code> for <code>sh</code>. Set <code>VENDORED_REF</code> to install an explicit ref.</p>
       <p>This manifest copies the licence file from a tagged GitHub repository.</p>
       <pre class="code" tabindex="0"><code>{
-  "$schema": "https://raw.githubusercontent.com/forbish/vendored/main/schemas/vendored.schema.json",
+  "$schema": "https://raw.githubusercontent.com/forbish/contractor/main/schemas/contractor.schema.json",
   "vendors": [
     {
       "id": "checkout-license",
@@ -70,46 +70,46 @@ python3 tools/sync-vendored.py --check</code></pre>
         <dt><code>github-release-asset</code></dt>
         <dd>Downloads a named attachment from a GitHub release. Renovate can track the published release version.</dd>
         <dt><code>github-tagged-files</code></dt>
-        <dd>Copies exact paths from the source tree at a tag. The manifest can track Git tags or published GitHub releases. Vendored fetches the source tree in either case.</dd>
+        <dd>Copies exact paths from the source tree at a tag. The manifest can track Git tags or published GitHub releases. Contractor fetches the source tree in either case.</dd>
         <dt><code>github-ref-files</code></dt>
         <dd>Copies exact paths at a pinned commit SHA. Renovate can follow a named ref and propose a new commit SHA.</dd>
         <dt><code>url-files</code></dt>
         <dd>Copies a file from an explicit URL and records its SHA-256. Run sync to refresh a file whose URL stays the same, or edit the URL to select a different download.</dd>
       </dl>
-      <p>See the <a href="https://github.com/forbish/vendored/blob/main/schemas/vendored.schema.json">manifest schema</a> for the supported fields. Use repository paths without symlinks for destinations. To authenticate GitHub downloads, set <code>GITHUB_TOKEN</code>, <code>RENOVATE_TOKEN</code>, or <code>GH_TOKEN</code>. Use a POSIX filesystem for executable targets. On Windows, run sync and Git from a WSL checkout on the Linux filesystem.</p>
+      <p>See the <a href="https://github.com/forbish/contractor/blob/main/schemas/contractor.schema.json">manifest schema</a> for the supported fields. Use repository paths without symlinks for destinations. To authenticate GitHub downloads, set <code>GITHUB_TOKEN</code>, <code>RENOVATE_TOKEN</code>, or <code>GH_TOKEN</code>. Use a POSIX filesystem for executable targets. On Windows, run sync and Git from a WSL checkout on the Linux filesystem.</p>
     </section>
 
     <section aria-labelledby="renovate">
       <h2 id="renovate">Update modes</h2>
-      <p>The Renovate preset reads versioned entries from the root <code>vendored.json</code>. The wizard marks tag formats that it cannot track for manual updates.</p>
+      <p>The Renovate preset reads versioned entries from the root <code>contractor.yml</code>. The wizard marks tag formats that it cannot track for manual updates.</p>
 
       <h3 id="manual-sync">Manual</h3>
       <p>Edit the GitHub pin or select a direct URL, run sync, and review the resulting file and manifest changes. For a fixed URL, running sync fetches the current contents and refreshes the stored digest. Review the change before committing it.</p>
 
       <h3 id="hosted-renovate">Hosted Renovate</h3>
-      <p>Install the <a href="https://github.com/apps/renovate">Mend Renovate app</a> and add <code>"github&gt;forbish/vendored"</code> to the repository Renovate config’s <code>extends</code> array. When Renovate opens a pin PR, check out its branch, run sync, and commit the refreshed files and digests. Remove Vendored’s <code>postUpgradeTasks</code> rule if you are migrating from self-hosted Renovate. See <a href="https://docs.renovatebot.com/mend-hosted/faq/#how-can-i-run-arbitrary-commands-through-postupgradetasks">Mend’s hosted command policy</a>.</p>
+      <p>Install the <a href="https://github.com/apps/renovate">Mend Renovate app</a> and add <code>"github&gt;forbish/contractor"</code> to the repository Renovate config’s <code>extends</code> array. When Renovate opens a pin PR, check out its branch, run sync, and commit the refreshed files and digests. Remove Contractor’s <code>postUpgradeTasks</code> rule if you are migrating from self-hosted Renovate. See <a href="https://docs.renovatebot.com/mend-hosted/faq/#how-can-i-run-arbitrary-commands-through-postupgradetasks">Mend’s hosted command policy</a>.</p>
 
       <h3 id="self-hosted-renovate">Self-hosted Renovate</h3>
-      <p>Use one Renovate instance for the repository. The generated workflow mounts a commit-pinned CLI read-only at <code>/usr/local/bin/sync-vendored</code>. If you operate the runner separately, install the pinned CLI at that path in the runner environment.</p>
+      <p>Use one Renovate instance for the repository. The generated workflow mounts a commit-pinned CLI read-only at <code>/opt/contractor/sync-vendored</code>. If you operate the runner separately, install the pinned CLI at that path in the runner environment.</p>
       <ol>
-        <li>Merge the generated repository and runner configs. Replace any old Vendored task that selects by <code>depName</code> with the generated rule. The wizard gives a tracked entry a distinct ID when its existing ID also matches another entry. When using the <a href="https://github.com/forbish/vendored/tree/main/examples">examples</a> directly, make each tracked entry’s ID distinct from every other entry’s ID, dependency name, and package name. Add exact targets outside <code>vendor/</code> to <code>fileFilters</code> and replace <code>VENDORED_CLI_REF</code> with the Vendored Action’s pinned commit.</li>
+        <li>Merge the generated repository and runner configs. Replace any old Contractor task that selects by <code>depName</code> with the generated rule. The wizard gives a tracked entry a distinct ID when its existing ID also matches another entry. When using the <a href="https://github.com/forbish/contractor/tree/main/examples">examples</a> directly, make each tracked entry’s ID distinct from every other entry’s ID, dependency name, and package name. Add exact targets outside <code>vendor/</code> to <code>fileFilters</code> and replace <code>VENDORED_CLI_REF</code> with the Contractor Action’s pinned commit.</li>
         <li>Set <code>RENOVATE_TOKEN</code> as an Actions secret with a bot credential scoped to the repository. Give it permission to read issues, write branches, and open PRs. If your repository requires signed commits, use the <a href="https://github.com/renovatebot/github-action#example-with-github-app">GitHub App setup</a> with <code>platformCommit</code> enabled.</li>
         <li>Run Renovate and check that the PR includes the updated pin, digests, and refreshed files.</li>
       </ol>
-      <p>For regular local sync, the wizard can also track <code>vendor/vendored/sync-vendored.py</code> as a file from a published Vendored release. Selecting that option migrates an imported CLI entry that tracked <code>main</code> to release tags. Run sync before committing the migrated manifest.</p>
+      <p>For regular local sync, the wizard can also track <code>vendor/vendored/sync-vendored.py</code> as a file from a published Contractor release. Selecting that option migrates an imported CLI entry that tracked <code>main</code> to release tags. Run sync before committing the migrated manifest.</p>
       <pre class="code" tabindex="0"><code>python3 vendor/vendored/sync-vendored.py --root .</code></pre>
     </section>
 
     <section aria-labelledby="drift">
       <h2 id="drift">How drift checks work</h2>
-      <p>Sync copies the upstream bytes and records their SHA-256. Keeping that checksum beside the file lets CI catch local edits and missing files. A fixed URL is checked against the recorded digest locally. For GitHub sources, Vendored checks upstream when the recorded digest predates the current pin or has no recorded source URL.</p>
+      <p>Sync copies the upstream bytes and records their SHA-256. Keeping that checksum beside the file lets CI catch local edits and missing files. A fixed URL is checked against the recorded digest locally. For GitHub sources, Contractor checks upstream when the recorded digest predates the current pin or has no recorded source URL.</p>
       <p>If Git normalizes line endings, add an exact path rule such as <code>vendor/checkout-LICENSE -text</code> to <code>.gitattributes</code> for each affected file. Stage the rule and the synced file together. For an already tracked file, use <code>git add --renormalize -- vendor/checkout-LICENSE</code> to stage its exact bytes again.</p>
       <p>A changed checksum shows that bytes differ. Use the upstream version or changelog to judge release order when that matters.</p>
     </section>
 
     <section aria-labelledby="verify-release">
-      <h2 id="verify-release">Verify a Vendored release</h2>
-      <p>Download all assets from the <a href="https://github.com/forbish/vendored/releases">release page</a> into one directory. With Cosign and GitHub CLI installed, run the verifier from the Vendored checkout.</p>
+      <h2 id="verify-release">Verify a Contractor release</h2>
+      <p>Download all assets from the <a href="https://github.com/forbish/contractor/releases">release page</a> into one directory. With Cosign and GitHub CLI installed, run the verifier from the Contractor checkout.</p>
       <pre class="code" tabindex="0"><code>tools/verify-release-artifacts.sh --dir &lt;download-dir&gt; --tag vX.Y.Z</code></pre>
       <p>The verifier checks the signature and provenance of the checksum manifest, then matches it against both archives and the SBOM.</p>
     </section>

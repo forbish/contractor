@@ -11,7 +11,7 @@ PROMOTION = runpy.run_path(str(ROOT / "tools/promote-release.py"))
 
 def test_prepare_is_repeatable_and_preserves_history():
     old = "# Changelog\n\n## [Unreleased]\n\n- Fix setup.\n\n## [1.0.0]\n\n- First release.\n"
-    args = ("v1.1.0", "v1.0.0", "forbish/vendored")
+    args = ("v1.1.0", "v1.0.0", "forbish/contractor")
     prepared = CHANGELOG["prepare"](old, *args)
     assert "## [1.1.0]\n\n- Fix setup." in prepared
     assert "## [1.0.0]\n\n- First release." in prepared

@@ -21,11 +21,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+      - run: npm ci --ignore-scripts
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - name: Install test dependencies
-        run: python3 -m pip install --upgrade pip==26.3.1 pytest==9.2.0
+        run: python3 -m pip install --upgrade pip==26.3.1 pytest==9.2.0 -r requirements.txt
       - name: Run tests
         run: python3 -m pytest tests/ -q
       - name: Prepare a consumer checkout without the CLI
@@ -33,8 +37,12 @@ jobs:
         run: |
           consumer="$RUNNER_TEMP/vendored-consumer"
           mkdir -p "$consumer"
-          cp vendored.json "$consumer/"
-          jq -j '.vendors[].files[] | .target, "\u0000"' vendored.json |
+          cp contractor.yml "$consumer/"
+          python3 -c 'import os, sys; from ruamel.yaml import YAML
+          with open("contractor.yml", encoding="utf-8") as source:
+              for vendor in YAML(typ="safe").load(source)["vendors"]:
+                  for file in vendor["files"]:
+                      sys.stdout.buffer.write(os.fsencode(file["target"]) + bytes(1))' |
             xargs -0 -r cp --parents --preserve=mode -t "$consumer" --
       - name: Verify the consumer's vendored files
         uses: ./
@@ -48,19 +56,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+      - run: npm ci --ignore-scripts
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.10"
       - name: Verify the minimum Python version and build the wizard
         run: |
-          python3 -m pip install --upgrade pip==26.3.1 pytest==9.2.0
+          python3 -m pip install --upgrade pip==26.3.1 pytest==9.2.0 -r requirements.txt
           python3 -m pytest tests/ -q
-          python3 tools/build-pages.py "$RUNNER_TEMP/vendored-pages"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: "26"
-      - name: Run wizard tests
-        run: node --test tests/test_setup_wizard.mjs
+      - name: Build and test the wizard
+        run: |
+          node --test tests/test_setup_wizard.mjs
+          python3 tools/build-pages.py "$RUNNER_TEMP/contractor-pages"
       - name: Validate Renovate configs
         run: |
           npx --yes --package renovate@43.214.2 renovate-config-validator --strict --no-global .github/renovate.json5 default.json examples/renovate.json5

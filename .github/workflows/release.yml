@@ -85,7 +85,7 @@ jobs:
                   upload-release-assets: false
             - name: Write release checksums
               working-directory: dist
-              run: sha256sum "vendored-${GITHUB_REF_NAME}.tar.gz" "vendored-${GITHUB_REF_NAME}.zip" sbom.spdx.json > checksums.txt
+              run: sha256sum "contractor-${GITHUB_REF_NAME}.tar.gz" "contractor-${GITHUB_REF_NAME}.zip" sbom.spdx.json > checksums.txt
             - name: Attest checksums provenance
               id: attest
               uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
@@ -108,8 +108,8 @@ jobs:
                   generate_release_notes: true
                   fail_on_unmatched_files: true
                   files: |
-                      dist/vendored-${{ github.ref_name }}.tar.gz
-                      dist/vendored-${{ github.ref_name }}.zip
+                      dist/contractor-${{ github.ref_name }}.tar.gz
+                      dist/contractor-${{ github.ref_name }}.zip
                       dist/checksums.txt
                       dist/checksums.txt.sigstore.json
                       dist/sbom.spdx.json

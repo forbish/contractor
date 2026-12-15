@@ -1,19 +1,23 @@
 #!/bin/sh
-# Idempotent installer for the forbish/vendored sync tool.
+# Idempotent installer for the forbish/contractor sync tool.
 #
 # Run from the root of the repository you want to add vendoring to:
 #
-#   curl -fsSL https://raw.githubusercontent.com/forbish/vendored/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/forbish/contractor/main/install.sh | sh
 #
 # Set VENDORED_REPLACE=1 to replace a different file at the install path.
 set -eu
 
-REPO="forbish/vendored"
-RELEASE_TAG="v1.0.1"
-RELEASE_REF="a7df1724353ac8ee3cf78b61fbbeb8db1973fca1"
+REPO="forbish/contractor"
+RELEASE_TAG="v0.0.0"
+RELEASE_REF="0000000000000000000000000000000000000000"
 REF="${VENDORED_REF:-$RELEASE_REF}"
 if [ "$REF" = "$RELEASE_TAG" ] || [ "$REF" = "refs/tags/$RELEASE_TAG" ]; then
 	REF="$RELEASE_REF"
+fi
+if [ "$REF" = "0000000000000000000000000000000000000000" ]; then
+	printf '%s\n' 'The first Contractor release has not been promoted yet.' >&2
+	exit 1
 fi
 RAW="https://raw.githubusercontent.com/${REPO}/${REF}"
 TOOL_PATH="tools/sync-vendored.py"
@@ -127,6 +131,6 @@ python3 "$TOOL_PATH" --wire .
 
 say ""
 say "Done. Next steps:"
-say "  - Add a source to vendored.json and run python3 tools/sync-vendored.py."
+say "  - Add a source to contractor.yml and run python3 tools/sync-vendored.py."
 say "  - Commit the manifest and downloaded files."
-say "  - For Renovate setup, see https://github.com/forbish/vendored#renovate."
+say "  - For Renovate setup, see https://github.com/forbish/contractor#renovate."

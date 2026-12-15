@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A Renovate extension for syncing upstream files into your repository.">
-  <title>Vendored</title>
+  <title>Contractor</title>
   <!-- wizard-styles -->
 </head>
 <body>
@@ -27,12 +27,12 @@
             <circle cx="3" cy="28" r="2.5"/>
           </g>
         </svg>
-        Vendored
+        Contractor
       </a>
     </h1>
     <nav aria-label="Project">
       <a href="guide.html">Documentation</a>
-      <a href="https://github.com/forbish/vendored">GitHub</a>
+      <a href="https://github.com/forbish/contractor">GitHub</a>
       <button class="theme" type="button" id="theme" hidden>
         <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <circle cx="12" cy="12" r="4"/>
@@ -45,10 +45,10 @@
     </nav>
   </header>
   <main>
-    <p class="intro">Sync upstream scripts, configs, and schemas into your repository. Renovate finds new versions, and Vendored copies the pinned files to the paths you choose. Pick hosted or self-hosted Renovate for update PRs, or use manual mode to sync files yourself.</p>
+    <p class="intro">Sync upstream scripts, configs, and schemas into your repository. Renovate finds new versions, and Contractor copies the pinned files to the paths you choose. Pick hosted or self-hosted Renovate for update PRs, or use manual mode to sync files yourself.</p>
     <noscript><p>Enable JavaScript to generate files, or follow the <a href="guide.html#manual-setup">manual setup guide</a>.</p></noscript>
     <section class="panel manifest-panel" aria-labelledby="manifest-heading">
-      <h2 id="manifest-heading">Vendored files</h2>
+      <h2 id="manifest-heading">Contractor files</h2>
       <p id="manifest-empty">Add a file or import a manifest to build the list.</p>
       <div class="manifest-table" id="manifest-table" hidden>
         <table aria-labelledby="manifest-heading">
@@ -68,14 +68,14 @@
       <section class="panel" aria-labelledby="configuration">
         <h2 id="configuration">Configuration</h2>
         <details class="manifest-import">
-          <summary>Import an existing vendored.json</summary>
+          <summary>Import an existing contractor.yml</summary>
           <label for="manifest-text">Paste the manifest</label>
           <textarea id="manifest-text" rows="4" spellcheck="false"></textarea>
           <div class="actions">
             <button type="button" id="import-manifest">Import JSON</button>
           </div>
           <label for="manifest-file">Or choose a JSON file</label>
-          <input id="manifest-file" type="file" accept=".json,application/json">
+          <input id="manifest-file" type="file" accept=".yml,.yaml,.json,application/yaml,application/json">
           <p id="import-status" role="status"></p>
         </details>
         <form id="setup" autocomplete="off" novalidate>
@@ -152,9 +152,9 @@
       <div>
         <h2 id="apply">Apply in your repository</h2>
         <ol>
-          <li>Add the files at the paths shown in Preview. If you already have <code>vendored.json</code>, import it first and review the merged manifest. Merge updates into existing workflows or Renovate config. <span id="mode-files"></span></li>
+          <li>Add the files at the paths shown in Preview. If you already have <code>contractor.yml</code>, import it first and review the merged manifest. Merge updates into existing workflows or Renovate config. <span id="mode-files"></span></li>
         </ol>
-        <p>The generated drift workflow runs the Vendored GitHub Action. The Action supplies its own CLI.</p>
+        <p>The generated drift workflow runs the Contractor GitHub Action. The Action supplies its own CLI.</p>
       </div>
       <div>
         <ol start="2">

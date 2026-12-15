@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 
-REPO = "forbish/vendored"
+REPO = "forbish/contractor"
 ROOT = Path(__file__).resolve().parents[1]
 TAG = r"v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
 MAIN = f"repos/{REPO}"
@@ -156,7 +156,7 @@ def prepare(tag, app, automated=False):
         raise ValueError("main or release state advanced while preparing the release")
     branch = f"release-auto/{tag}/{sha}" if automated else f"release/{tag}"
     put_pr(
-        branch, f"Prepare Vendored {tag}",
+        branch, f"Prepare Contractor {tag}",
         f"Prepare the numbered changelog and CLI version using checked main commit {sha}.",
         files, app, automerge=automated,
     )
@@ -279,7 +279,7 @@ def promote(tag, app):
     ))
     if plan["tag"] != tag or set(plan["files"]) not in (set(), {"install.sh", "tools/sync-vendored.py"}):
         raise ValueError("unexpected installer and Pages promotion plan")
-    put_pr(f"promote/{tag}", f"Promote Vendored {tag} setup defaults",
+    put_pr(f"promote/{tag}", f"Promote Contractor {tag} setup defaults",
            f"Promote the installer and Pages pins to the verified immutable {tag} release at {plan['commit']}.",
            plan["files"], app, automerge=True)
 

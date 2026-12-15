@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import runpy
+import shutil
 from pathlib import Path
 
 
@@ -24,10 +25,10 @@ def main() -> None:
         raise ValueError("The wizard must be updated to support the installer workflow's branch filter")
 
     templates = {
-        "manifestSchema": json.loads(installer["STARTER_MANIFEST"])["$schema"],
+        "manifestSchema": installer["MANIFEST_SCHEMA"],
         "drift": drift,
         "cliTag": installer["VENDORED_RELEASE_TAG"],
-        "cliUrl": f"https://raw.githubusercontent.com/forbish/vendored/{cli_ref}/tools/sync-vendored.py",
+        "cliUrl": f"https://raw.githubusercontent.com/forbish/contractor/{cli_ref}/tools/sync-vendored.py",
         "hosted": installer["BOOTSTRAP_RENOVATE"],
         "selfHosted": json.loads((examples / "renovate.json5").read_text(encoding="utf-8")),
         "runner": (examples / "renovate-runner.json").read_text(encoding="utf-8"),
@@ -40,6 +41,7 @@ def main() -> None:
     styles = (site / "style.css").read_text(encoding="utf-8")
     style_tag = f"<style>\n{styles}</style>"
     setup = (site / "setup.mjs").read_text(encoding="utf-8")
+    setup = setup.replace("from 'js-yaml'", "from './yaml.mjs'")
     app = (site / "app.mjs").read_text(encoding="utf-8")
     setup_import, _, app_body = app.partition("\n")
     if not setup_import.startswith("import { ") or not setup_import.endswith(" } from './setup.mjs';"):
@@ -53,6 +55,10 @@ def main() -> None:
     html = html.replace("<!-- wizard-styles -->", style_tag)
     html = html.replace("<!-- wizard-app -->", scripts)
     args.output.mkdir(parents=True, exist_ok=True)
+    yaml = root / "node_modules/js-yaml"
+    shutil.copyfile(yaml / "dist/browser/js-yaml.esm.min.mjs", args.output / "yaml.mjs")
+    shutil.copyfile(yaml / "dist/browser/js-yaml.esm.min.mjs.map", args.output / "js-yaml.esm.min.mjs.map")
+    shutil.copyfile(yaml / "LICENSE", args.output / "yaml-LICENSE.txt")
     (args.output / "index.html").write_text(html, encoding="utf-8")
     guide = (site / "guide.html").read_text(encoding="utf-8")
     (args.output / "guide.html").write_text(

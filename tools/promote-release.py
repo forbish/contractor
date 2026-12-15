@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 
-REPO = "forbish/vendored"
+REPO = "forbish/contractor"
 ROOT = Path(__file__).resolve().parents[1]
 PINS = {
     "install.sh": ("RELEASE_TAG", "RELEASE_REF"),
@@ -28,7 +28,7 @@ def verified_commit(tag):
     if release["draft"] or release["prerelease"] or not release["immutable"] or release["tag_name"] != tag:
         raise ValueError("promotion requires a published, immutable stable release")
 
-    prefix = f"vendored-{tag}"
+    prefix = f"contractor-{tag}"
     expected = {f"{prefix}.tar.gz", f"{prefix}.zip", "checksums.txt", "checksums.txt.sigstore.json", "sbom.spdx.json"}
     assets = {asset["name"]: asset["digest"] for asset in release["assets"]}
     if assets.keys() != expected:

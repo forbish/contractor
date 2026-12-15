@@ -1,48 +1,36 @@
-name: Publish sync diagram
+name: Export sync diagram
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - docs/sync-paths.mmd
   workflow_dispatch:
 
-concurrency:
-  group: publish-sync-diagram
-
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
+  export:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Export Mermaid to SVG
+      - name: Export README diagram to SVG
         run: |
-          mkdir "$RUNNER_TEMP/diagram"
+          output="$RUNNER_TEMP/diagram"
+          mkdir "$output"
+          awk '
+            /^```mermaid$/ { in_block = 1; next }
+            in_block && /^```$/ { complete = 1; exit }
+            in_block { print }
+            END { if (!complete) exit 1 }
+          ' README.md > "$output/sync-paths.mmd"
           docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            -v "$PWD/docs:/data:ro" -v "$RUNNER_TEMP/diagram:/output" \
+            -v "$output:/data" \
             minlag/mermaid-cli:11.16.0@sha256:29077c6bd02f14bdfdd5fee552d9c00fe68d4fab3cd84952d21e2d1faf2fadaf \
-            -i /data/sync-paths.mmd -o /output/sync-paths.svg -b '#f6f8f4'
-      - name: Publish SVG to diagram-assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          branch=diagram-assets
-          repo="repos/$GITHUB_REPOSITORY"
-          ref=$(gh api "$repo/git/matching-refs/heads/$branch" --jq ".[] | select(.ref == \"refs/heads/$branch\") | .ref")
-          if [[ -z "$ref" ]]; then
-            gh api --method POST "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$GITHUB_SHA" --silent
-          fi
-          previous=$(gh api "$repo/contents?ref=$branch" --jq '.[] | select(.name == "sync-paths.svg") | .sha')
-          jq -Rs --arg branch "$branch" --arg previous "$previous" '
-            {branch: $branch, message: "Render Vendored sync diagram", content: (. | @base64)}
-            + if $previous == "" then {} else {sha: $previous} end
-          ' "$RUNNER_TEMP/diagram/sync-paths.svg" |
-            gh api --method PUT "$repo/contents/sync-paths.svg" --input - --silent
+            -i /data/sync-paths.mmd -o /data/sync-paths.svg -b white
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vendored-sync-diagram
+          path: ${{ runner.temp }}/diagram/
+          if-no-files-found: error
+          retention-days: 7

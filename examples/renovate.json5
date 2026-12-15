@@ -1,15 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>forbish/vendored"],
+  "extends": ["github>forbish/contractor"],
   "packageRules": [
     {
       "matchManagers": ["custom.jsonata"],
-      "matchFileNames": ["vendored.json"],
+      "matchFileNames": ["contractor.yml"],
       "matchDepTypes": ["/^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$/"],
       "postUpgradeTasks": {
-        "commands": ["python3 /usr/local/bin/sync-vendored --root . --id={{{depType}}}"],
+        "commands": ["python3 /opt/contractor/sync-vendored --root . --id={{{depType}}}"],
         "installTools": { "python": {} },
-        "fileFilters": ["vendored.json", "vendor/**"],
+        "fileFilters": ["contractor.yml", "vendor/**"],
         "executionMode": "update"
       }
     }

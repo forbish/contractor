@@ -49,11 +49,19 @@ def test_installer_preserves_existing_cli_when_replacement_is_invalid(tmp_path, 
     fake_command(tools, "curl", "printf '#!/usr/bin/env python3\\ndef broken(\\n'\n")
     monkeypatch.setenv("PATH", str(tools) + os.pathsep + os.environ["PATH"])
     monkeypatch.setenv("VENDORED_REPLACE", "1")
-    result = subprocess.run(["sh", str(ROOT / "install.sh")], cwd=tmp_path, capture_output=True)
+    result = subprocess.run(["sh", str(published_installer(tmp_path))], cwd=tmp_path, capture_output=True)
     assert result.returncode != 0
     assert existing.read_bytes() == original
     assert existing.stat().st_mode & 0o111 == 0o111
     assert not list(tools.glob(".sync-vendored.*"))
+
+
+def published_installer(tmp_path):
+    text = (ROOT / "install.sh").read_text(encoding="utf-8")
+    text = re.sub(r'^RELEASE_REF="0{40}"$', 'RELEASE_REF="' + "a" * 40 + '"', text, flags=re.M)
+    installer = tmp_path / "installer.sh"
+    installer.write_text(text, encoding="utf-8")
+    return installer
 
 
 def test_installer_does_not_overwrite_a_file_created_during_install(tmp_path, monkeypatch):
@@ -65,7 +73,7 @@ def test_installer_does_not_overwrite_a_file_created_during_install(tmp_path, mo
     monkeypatch.setenv("PATH", str(commands) + os.pathsep + os.environ["PATH"])
     monkeypatch.delenv("VENDORED_REPLACE", raising=False)
 
-    result = subprocess.run(["sh", str(ROOT / "install.sh")], cwd=tmp_path, capture_output=True)
+    result = subprocess.run(["sh", str(published_installer(tmp_path))], cwd=tmp_path, capture_output=True)
 
     assert result.returncode == 1
     assert b"VENDORED_REPLACE=1" in result.stderr
@@ -120,7 +128,8 @@ os.fdopen = short_write
 
 @pytest.mark.parametrize("ref_form", [None, "tag", "qualified"])
 def test_installer_pins_release_cli_and_scaffolds_matching_action(tmp_path, monkeypatch, ref_form):
-    installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+    installer_path = published_installer(tmp_path)
+    installer = installer_path.read_text(encoding="utf-8")
     tag_match = re.search(r'^RELEASE_TAG="([^"]+)"$', installer, re.M)
     ref_match = re.search(r'^RELEASE_REF="([0-9a-f]{40})"$', installer, re.M)
     assert tag_match is not None and ref_match is not None
@@ -143,13 +152,13 @@ def test_installer_pins_release_cli_and_scaffolds_matching_action(tmp_path, monk
         monkeypatch.delenv("VENDORED_REF", raising=False)
     else:
         monkeypatch.setenv("VENDORED_REF", requested_ref)
-    command = ["sh", str(ROOT / "install.sh")]
+    command = ["sh", str(installer_path)]
     subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
     assert (tmp_path / "requested-url").read_text().strip() == (
-        f"https://raw.githubusercontent.com/forbish/vendored/{release}/tools/sync-vendored.py"
+        f"https://raw.githubusercontent.com/forbish/contractor/{release}/tools/sync-vendored.py"
     )
     workflow = tmp_path / ".github/workflows/vendored-sync.yml"
-    assert f"uses: forbish/vendored@{release}" in workflow.read_text()
+    assert f"uses: forbish/contractor@{release}" in workflow.read_text()
     workflow.write_text("existing workflow\n")
     subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
     assert workflow.read_text() == "existing workflow\n"
@@ -168,8 +177,8 @@ def test_release_verifier_uses_same_attestation_identity(tmp_path, monkeypatch, 
     extra = ["--attestation-bundle", "attestation.json"] if with_bundle else []
     subprocess.run(command + extra, cwd=tmp_path, capture_output=True, check=True)
     assert (tmp_path / "args").read_text(encoding="utf-8").splitlines() == [
-        "attestation", "verify", "./checksums.txt", "--repo", "forbish/vendored",
-        "--signer-workflow", "forbish/vendored/.github/workflows/release.yml",
+        "attestation", "verify", "./checksums.txt", "--repo", "forbish/contractor",
+        "--signer-workflow", "forbish/contractor/.github/workflows/release.yml",
         "--source-ref", "refs/tags/v1.2.3",
         *(["--bundle", "attestation.json"] if with_bundle else []),
     ]

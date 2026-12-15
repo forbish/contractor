@@ -1,8 +1,8 @@
-name: Vendored drift check
-description: Check that the files in vendored.json match their pinned upstream content.
+name: Contractor drift check
+description: Check that the files in contractor.yml match their pinned upstream content.
 inputs:
   root:
-    description: Consumer repository directory containing vendored.json
+    description: Consumer repository directory containing contractor.yml
     default: .
 runs:
   using: composite
@@ -15,4 +15,6 @@ runs:
       env:
         VENDORED_ACTION_PATH: ${{ github.action_path }}
         VENDORED_CONSUMER_ROOT: ${{ inputs.root }}
-      run: python3 "$VENDORED_ACTION_PATH/tools/sync-vendored.py" --root "$VENDORED_CONSUMER_ROOT" --check
+      run: |
+        python3 -m pip install -r "$VENDORED_ACTION_PATH/requirements.txt"
+        python3 "$VENDORED_ACTION_PATH/tools/sync-vendored.py" --root "$VENDORED_CONSUMER_ROOT" --check

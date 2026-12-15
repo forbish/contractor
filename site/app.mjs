@@ -75,16 +75,19 @@ const modeInstructions = {
 const templates = JSON.parse(document.querySelector('#wizard-templates').textContent);
 const temporarySync = `(
   set -e
-  cli=$(mktemp)
-  trap 'rm -f "$cli"' EXIT
-  curl -fsSL '${templates.cliUrl}' -o "$cli"
-  python3 "$cli" --root .
-  python3 "$cli" --root . --check
+  runtime=$(mktemp -d)
+  trap 'rm -rf -- "$runtime"' EXIT
+  python3 -m venv "$runtime/venv"
+  curl -fsSL '${templates.cliUrl}' -o "$runtime/sync-vendored.py"
+  curl -fsSL '${templates.cliUrl.replace("/tools/sync-vendored.py", "/requirements.txt")}' -o "$runtime/requirements.txt"
+  "$runtime/venv/bin/python" -m pip install -r "$runtime/requirements.txt"
+  "$runtime/venv/bin/python" "$runtime/sync-vendored.py" --root .
+  "$runtime/venv/bin/python" "$runtime/sync-vendored.py" --root . --check
 )`;
 let manifest = { $schema: templates.manifestSchema, vendors: [] };
 let manifestEdited = false;
 let generated = {};
-let selected = 'vendored.json';
+let selected = 'contractor.yml';
 
 function paintOutput(value) {
   output.replaceChildren();
