@@ -24,7 +24,7 @@ from pathlib import Path, PurePosixPath
 from types import TracebackType
 from typing import Protocol, cast
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 MANIFEST_PATH = Path("contractor.json")
 LEGACY_MANIFEST_PATH = Path("vendored.json")
 EXECUTABLE_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
