@@ -1,8 +1,8 @@
 name: Contractor drift check
-description: Check that the files in contractor.yml match their pinned upstream content.
+description: Check that the files in contractor.json match their pinned upstream content.
 inputs:
   root:
-    description: Consumer repository directory containing contractor.yml
+    description: Consumer repository directory containing contractor.json
     default: .
 runs:
   using: composite

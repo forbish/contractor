@@ -68,14 +68,14 @@
       <section class="panel" aria-labelledby="configuration">
         <h2 id="configuration">Configuration</h2>
         <details class="manifest-import">
-          <summary>Import an existing contractor.yml</summary>
+          <summary>Import an existing manifest</summary>
           <label for="manifest-text">Paste the manifest</label>
           <textarea id="manifest-text" rows="4" spellcheck="false"></textarea>
           <div class="actions">
             <button type="button" id="import-manifest">Import JSON</button>
           </div>
-          <label for="manifest-file">Or choose a JSON file</label>
-          <input id="manifest-file" type="file" accept=".yml,.yaml,.json,application/yaml,application/json">
+          <label for="manifest-file">Or choose a JSON, JSONC, JSON5 or YAML file. Export uses JSON and omits comments.</label>
+          <input id="manifest-file" type="file" accept=".json,.json5,.jsonc,.contractorrc,.yml,.yaml,application/yaml,application/json">
           <p id="import-status" role="status"></p>
         </details>
         <form id="setup" autocomplete="off" novalidate>
@@ -152,7 +152,7 @@
       <div>
         <h2 id="apply">Apply in your repository</h2>
         <ol>
-          <li>Add the files at the paths shown in Preview. If you already have <code>contractor.yml</code>, import it first and review the merged manifest. Merge updates into existing workflows or Renovate config. <span id="mode-files"></span></li>
+          <li>Add the files at the paths shown in Preview. If you already have a manifest, import it first and keep only one copy and review the merged manifest. Merge updates into existing workflows or Renovate config. <span id="mode-files"></span></li>
         </ol>
         <p>The generated drift workflow runs the Contractor GitHub Action. The Action supplies its own CLI.</p>
       </div>

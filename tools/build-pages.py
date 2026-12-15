@@ -25,6 +25,8 @@ def main() -> None:
         raise ValueError("The wizard must be updated to support the installer workflow's branch filter")
 
     templates = {
+        # v1.0.0 discovers the old filename and also accepts strict JSON in it.
+        "manifestPath": "contractor.yml" if installer["VENDORED_RELEASE_TAG"] == "v1.0.0" and cli_ref == bootstrap_ref else "contractor.json",
         "manifestSchema": installer["MANIFEST_SCHEMA"],
         "drift": drift,
         "cliTag": installer["VENDORED_RELEASE_TAG"],
@@ -42,6 +44,7 @@ def main() -> None:
     style_tag = f"<style>\n{styles}</style>"
     setup = (site / "setup.mjs").read_text(encoding="utf-8")
     setup = setup.replace("from 'js-yaml'", "from './yaml.mjs'")
+    setup = setup.replace("from 'json5'", "from './json5.mjs'")
     app = (site / "app.mjs").read_text(encoding="utf-8")
     setup_import, _, app_body = app.partition("\n")
     if not setup_import.startswith("import { ") or not setup_import.endswith(" } from './setup.mjs';"):
@@ -55,6 +58,9 @@ def main() -> None:
     html = html.replace("<!-- wizard-styles -->", style_tag)
     html = html.replace("<!-- wizard-app -->", scripts)
     args.output.mkdir(parents=True, exist_ok=True)
+    json5 = root / "node_modules/json5"
+    shutil.copyfile(json5 / "dist/index.min.mjs", args.output / "json5.mjs")
+    shutil.copyfile(json5 / "LICENSE.md", args.output / "json5-LICENSE.md")
     yaml = root / "node_modules/js-yaml"
     shutil.copyfile(yaml / "dist/browser/js-yaml.esm.min.mjs", args.output / "yaml.mjs")
     shutil.copyfile(yaml / "dist/browser/js-yaml.esm.min.mjs.map", args.output / "js-yaml.esm.min.mjs.map")

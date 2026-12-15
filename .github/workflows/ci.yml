@@ -37,10 +37,10 @@ jobs:
         run: |
           consumer="$RUNNER_TEMP/vendored-consumer"
           mkdir -p "$consumer"
-          cp contractor.yml "$consumer/"
-          python3 -c 'import os, sys; from ruamel.yaml import YAML
-          with open("contractor.yml", encoding="utf-8") as source:
-              for vendor in YAML(typ="safe").load(source)["vendors"]:
+          cp contractor.json5 "$consumer/"
+          python3 -c 'import json5, os, sys
+          with open("contractor.json5", encoding="utf-8") as source:
+              for vendor in json5.load(source)["vendors"]:
                   for file in vendor["files"]:
                       sys.stdout.buffer.write(os.fsencode(file["target"]) + bytes(1))' |
             xargs -0 -r cp --parents --preserve=mode -t "$consumer" --

@@ -132,6 +132,6 @@ python3 "$TOOL_PATH" --wire .
 say ""
 say "Done. Next steps:"
 say "  - In a Python virtual environment, run python3 -m pip install -r $RAW/requirements.txt."
-say "  - Add a source to contractor.yml and run python3 tools/sync-vendored.py."
+say "  - Add a source to the generated manifest and run python3 tools/sync-vendored.py."
 say "  - Commit the manifest and downloaded files."
 say "  - For Renovate setup, see https://github.com/forbish/contractor#renovate."

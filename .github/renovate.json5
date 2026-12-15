@@ -2,7 +2,7 @@
   // Renovate config for THIS repository (distinct from the consumer-facing
   // preset in /default.json). Keeps workflow dependencies current and
   // pins GitHub Actions to commit SHAs. The $schema is the locally vendored copy
-  // (see contractor.yml) rather than the live URL — dogfooding the sync tool.
+  // (see contractor.json5) rather than the live URL — dogfooding the sync tool.
   "$schema": "./renovate-schema.json",
   "extends": [
     "config:recommended",
@@ -37,6 +37,11 @@
       "description": "Automerge eligible dependency updates through protected PR checks",
       "matchUpdateTypes": ["digest", "pinDigest", "patch", "minor"],
       "automerge": true
+    },
+    {
+      "description": "Review updates to privileged release workflows",
+      "matchFileNames": [".github/workflows/release.yml", ".github/workflows/release-automation.yml"],
+      "automerge": false
     },
     {
       "matchManagers": ["github-actions"],

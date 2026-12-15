@@ -4,12 +4,12 @@
   "packageRules": [
     {
       "matchManagers": ["custom.jsonata"],
-      "matchFileNames": ["contractor.yml"],
+      "matchFileNames": ["contractor.json"],
       "matchDepTypes": ["/^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$/"],
       "postUpgradeTasks": {
         "commands": ["python3 /opt/contractor/sync-vendored --root . --id={{{depType}}}"],
         "installTools": { "python": {} },
-        "fileFilters": ["contractor.yml", "vendor/**"],
+        "fileFilters": ["contractor.json", "vendor/**"],
         "executionMode": "update"
       }
     }
