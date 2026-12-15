@@ -1790,7 +1790,7 @@ def test_redirect_handler_strips_authorization_cross_origin(redirect) -> None:
 def test_write_bootstrap_creates_files(tmp_path: Path) -> None:
     actions = dict(module.write_bootstrap(tmp_path))
 
-    manifest = tmp_path / "contractor.json"
+    manifest = tmp_path / ".github/contractor.json5"
     renovate = tmp_path / ".github" / "renovate.json5"
     workflow = tmp_path / ".github" / "workflows" / "vendored-sync.yml"
     assert actions[manifest] == "wrote"
@@ -1806,7 +1806,7 @@ def test_write_bootstrap_creates_files(tmp_path: Path) -> None:
 def test_write_bootstrap_seeds_valid_starter_manifest(tmp_path: Path) -> None:
     module.write_bootstrap(tmp_path)
 
-    parsed = module.load_manifest(tmp_path / "contractor.json")
+    parsed = module.load_manifest(tmp_path / ".github/contractor.json5")
     assert not parsed.vendors
     assert main(["--root", str(tmp_path), "--check"]) == 0
 
@@ -1818,14 +1818,14 @@ def test_write_bootstrap_is_idempotent(tmp_path: Path) -> None:
 
     actions = dict(module.write_bootstrap(tmp_path))
 
-    assert actions[tmp_path / "contractor.json"] == "skipped"
+    assert actions[tmp_path / ".github/contractor.json5"] == "skipped"
     assert actions[renovate] == "skipped"
     # The user's edits survive a re-run.
     assert renovate.read_text() == "// user edits\n{}\n"
 
 
 def test_bootstrap_skips_a_manifest_created_during_setup(tmp_path, monkeypatch):
-    manifest = tmp_path / "contractor.json"
+    manifest = tmp_path / ".github/contractor.json5"
     original = '{"vendors":[],"createdBy":"another process"}'
     open_path = Path.open
 
@@ -1969,7 +1969,7 @@ def test_main_bootstrap_defaults_to_cwd(tmp_path: Path, monkeypatch) -> None:
     rc = main(["--bootstrap"])
 
     assert rc == 0
-    assert (tmp_path / "contractor.json").exists()
+    assert (tmp_path / ".github/contractor.json5").exists()
     assert (tmp_path / ".github" / "renovate.json5").exists()
     assert (tmp_path / ".github" / "workflows" / "vendored-sync.yml").exists()
 

@@ -36,7 +36,7 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert action_pin[1] == (published_ref or release_ref[1])
     assert config["cliTag"] == release_tag[1]
     legacy = release_tag[1] == "v1.0.0" and published_ref is None
-    assert config["manifestPath"] == ("contractor.yml" if legacy else "contractor.json")
+    assert config["manifestPath"] == ("contractor.yml" if legacy else ".github/contractor.json5")
     assert "tools/sync-vendored.py" not in config["drift"]
     assert config["cliUrl"].endswith(f"/{action_pin[1]}/tools/sync-vendored.py")
     command = config["selfHosted"]["packageRules"][0]["postUpgradeTasks"]["commands"][0]

@@ -23,7 +23,7 @@ node --test tests/test_setup_wizard.mjs
 shellcheck install.sh tools/verify-release-artifacts.sh
 ```
 
-The repository’s own `contractor.json5` tracks the Renovate schema and the release contract copied from `repo-template`. Run `python3 tools/sync-vendored.py --check` to verify the copies. Review changes to the release contract and update its source pin and copies together.
+The repository’s own `.github/contractor.json5` tracks the Renovate schema and the release contract copied from `repo-template`. Run `python3 tools/sync-vendored.py --check` to verify the copies. Review changes to the release contract and update its source pin and copies together.
 
 Trunk is available for local linting. CI validates the Renovate configs with the version pinned in the CI workflow.
 
