@@ -25,7 +25,7 @@ from types import TracebackType
 from typing import Protocol, cast
 
 __version__ = "1.0.0"
-MANIFEST_PATH = Path("contractor.yml")
+MANIFEST_PATH = Path("contractor.json")
 LEGACY_MANIFEST_PATH = Path("vendored.json")
 EXECUTABLE_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
 DEFAULT_REF_TEMPLATE = "{{version}}"
@@ -371,8 +371,17 @@ def decode_manifest(path: Path, text: str):
     try:
         return json.loads(text), None
     except json.JSONDecodeError as exc:
-        if path.suffix == ".json":
-            raise SyncError(f"invalid JSON in {path}: {exc}") from exc
+        if path.suffix.lower() not in (".yml", ".yaml"):
+            try:
+                import json5
+                from json5.loader import DefaultLoader, ModelLoader
+            except ImportError as error:
+                raise SyncError("Extended JSON requires the Contractor requirements") from error
+            try:
+                model = json5.loads(text, loader=ModelLoader())
+                return DefaultLoader().load(model), model
+            except ValueError as error:
+                raise SyncError(f"invalid JSON in {path}: {error}") from exc
     yaml = yaml_manifest()
     from ruamel.yaml.error import YAMLError
 
@@ -383,9 +392,7 @@ def decode_manifest(path: Path, text: str):
 
 
 def default_manifest(root: Path) -> Path:
-    preferred = root / MANIFEST_PATH
-    legacy = root / LEGACY_MANIFEST_PATH
-    return legacy if not preferred.exists() and legacy.exists() else preferred
+    return next((root / name for name in MANIFEST_LOCATIONS if (root / name).exists()), root / MANIFEST_PATH)
 
 
 def load_manifest(path: Path, *, text: str | None = None) -> Manifest:
@@ -519,6 +526,9 @@ def resolve_target(repo_root: Path, relative_target: Path) -> Path:
 
 def validate_targets(repo_root: Path, manifest_path: Path, manifest: Manifest) -> None:
     seen: dict[str, Path] = {manifest_path.resolve().as_posix().casefold(): manifest_path}
+    for name in MANIFEST_LOCATIONS:
+        reserved = repo_root / name
+        seen[reserved.as_posix().casefold()] = reserved
     for vendor in manifest.vendors:
         for file in vendor.files:
             target = resolve_target(repo_root, file.target)
@@ -591,13 +601,49 @@ def _stage_file(target: Path, staging: ExitStack) -> Path:
     return directory / "new"
 
 
+def update_json_model(model, payload) -> str:
+    """Patch only digest fields so comments and existing JSON5 syntax survive sync."""
+    import json5
+    from json5.dumper import ModelDumper
+    from json5.loader import DefaultLoader
+    from json5.model import DoubleQuotedString
+
+    loader = DefaultLoader()
+
+    def keys(obj):
+        return [loader.load(key) for key in obj.keys]
+
+    def field(obj, name):
+        return obj.values[keys(obj).index(name)]
+
+    def string(value):
+        return DoubleQuotedString(value, raw_value=json.dumps(value, ensure_ascii=False))
+
+    for vendor, entry in zip(field(model.value, "vendors").values, payload["vendors"], strict=True):
+        for obj, item in zip(field(vendor, "files").values, entry["files"], strict=True):
+            for name in ("digest", "digestSource"):
+                if name not in item:
+                    continue
+                if name in keys(obj):
+                    current = field(obj, name)
+                    if loader.load(current) != item[name]:
+                        current.raw_value = json.dumps(item[name], ensure_ascii=False)
+                else:
+                    obj.keys.append(string(name))
+                    obj.values.append(string(item[name]))
+    rendered = json5.dumps(model, dumper=ModelDumper())
+    if json5.loads(rendered) != payload:
+        raise SyncError("Could not preserve manifest during checksum update")
+    return rendered
+
+
 def manifest_with_digests(
     snapshot: str,
     vendor_id: str,
     digest_updates: dict[Path, tuple[str, str | None]],
     path: Path,
 ) -> str:
-    raw, yaml = decode_manifest(path, snapshot)
+    raw, writer = decode_manifest(path, snapshot)
     for vendor_entry in raw["vendors"]:
         if vendor_entry["id"] == vendor_id:
             for file_entry in vendor_entry["files"]:
@@ -608,10 +654,12 @@ def manifest_with_digests(
                     if source is not None:
                         file_entry["digestSource"] = source
             break
-    if yaml is None:
+    if writer is None:
         return json.dumps(raw, indent=2) + "\n"
+    if path.suffix.lower() not in (".yml", ".yaml"):
+        return update_json_model(writer, raw)
     output = StringIO()
-    yaml.dump(raw, output)
+    writer.dump(raw, output)
     return output.getvalue()
 
 
@@ -762,10 +810,7 @@ def sync_vendor(
 
 
 MANIFEST_SCHEMA = "https://raw.githubusercontent.com/forbish/contractor/main/schemas/contractor.schema.json"
-STARTER_MANIFEST = f"""# yaml-language-server: $schema={MANIFEST_SCHEMA}
-$schema: {MANIFEST_SCHEMA}
-vendors: []
-"""
+STARTER_MANIFEST = json.dumps({"$schema": MANIFEST_SCHEMA, "vendors": []}, indent=2) + "\n"
 
 
 BOOTSTRAP_RENOVATE = """// Detect version updates. See the Contractor README for automatic refresh.
@@ -794,6 +839,10 @@ RENOVATE_CONFIG_LOCATIONS = (
     ".renovaterc.jsonc",
     ".renovaterc.json5",
 )
+
+MANIFEST_LOCATIONS = tuple(
+    Path(name.replace("renovate", "contractor")) for name in RENOVATE_CONFIG_LOCATIONS
+) + (Path("contractor.yml"), LEGACY_MANIFEST_PATH)
 
 VENDORED_RELEASE_TAG = "v1.0.0"
 VENDORED_ACTION_REF = "5c0e7dc3665fac8ff976b01200c97c43d73db890"
@@ -910,7 +959,13 @@ def write_bootstrap(root: Path) -> list[tuple[Path, str]]:
 
     if default_manifest(root) == root / MANIFEST_PATH:
         ensure(root / MANIFEST_PATH, STARTER_MANIFEST)
-    ensure(root / ".github" / "workflows" / "vendored-sync.yml", BOOTSTRAP_WORKFLOW)
+    workflow = BOOTSTRAP_WORKFLOW
+    if VENDORED_RELEASE_TAG == "v1.0.0" and default_manifest(root) == root / MANIFEST_PATH:
+        # The first released Action only discovers the old filename. This
+        # compatibility step runs in the disposable checkout until promotion.
+        verify = "      - name: Verify vendored sources are in sync"
+        workflow = workflow.replace(verify, "      - run: cp --no-clobber contractor.json contractor.yml\n" + verify)
+    ensure(root / ".github" / "workflows" / "vendored-sync.yml", workflow)
 
     existing = find_renovate_config(root)
     if existing is None:
@@ -950,7 +1005,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--manifest",
-        help="Path to the manifest file (default: <root>/contractor.yml).",
+        help="Path to the manifest file (default: <root>/contractor.json).",
     )
     parser.add_argument(
         "--bootstrap",
@@ -1013,7 +1068,10 @@ def main(
         if args.root:
             repo_root = Path(args.root).resolve()
         elif args.manifest:
-            repo_root = Path(args.manifest).resolve().parent
+            explicit = Path(args.manifest).resolve()
+            repo_root = explicit.parent
+            if Path(*explicit.parts[-2:]) in MANIFEST_LOCATIONS:
+                repo_root = repo_root.parent
         else:
             repo_root = Path(__file__).resolve().parent.parent
     if urlopen is None:

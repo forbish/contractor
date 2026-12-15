@@ -1,4 +1,5 @@
-import { dump, load, JSON_SCHEMA } from 'js-yaml';
+import JSON5 from 'json5';
+import { load, JSON_SCHEMA } from 'js-yaml';
 
 const driftPath = '.github/workflows/vendored-sync.yml';
 const renovatePath = '.github/renovate.json5';
@@ -6,7 +7,10 @@ const runnerPath = '.github/renovate-runner.json';
 const renovateWorkflowPath = '.github/workflows/renovate.yml';
 const cliTarget = 'vendor/vendored/sync-vendored.py';
 const reservedTargets = [
-  'contractor.yml', 'tools/sync-vendored.py', driftPath, renovatePath, runnerPath, renovateWorkflowPath,
+  'contractor.yml', 'vendored.json', '.contractorrc',
+  ...['json', 'jsonc', 'json5'].flatMap(ext =>
+    ['contractor', '.github/contractor', '.gitlab/contractor', '.contractorrc'].map(base => base + '.' + ext)),
+  'tools/sync-vendored.py', driftPath, renovatePath, runnerPath, renovateWorkflowPath,
 ];
 
 function relativePath(path) {
@@ -200,7 +204,11 @@ function validateImportedVendor(vendor) {
 export function importManifest(manifest, text) {
   let incoming;
   try {
-    incoming = load(text, { schema: JSON_SCHEMA });
+    try {
+      incoming = JSON5.parse(text);
+    } catch {
+      incoming = load(text, { schema: JSON_SCHEMA });
+    }
   } catch {
     throw new Error('Paste or choose a valid YAML or JSON manifest.');
   }
@@ -284,8 +292,9 @@ export function generateFiles(settings, templates, manifest = addFile({ vendors:
 
   // Escape the pattern operator and its escape character before YAML quoting.
   const branchPattern = branch.replace(/[\\+]/g, '\\$&');
+  const manifestPath = templates.manifestPath ?? 'contractor.json';
   const files = {
-    'contractor.yml': dump({ $schema: templates.manifestSchema, ...manifest }, { schema: JSON_SCHEMA, noRefs: true, lineWidth: -1 }),
+    [manifestPath]: json({ $schema: templates.manifestSchema, ...manifest }),
     [driftPath]: templates.drift.replace('branches: [main]', `branches: [${JSON.stringify(branchPattern)}]`),
   };
 
@@ -296,8 +305,9 @@ export function generateFiles(settings, templates, manifest = addFile({ vendors:
   } else if (mode === 'self-hosted') {
     const config = structuredClone(templates.selfHosted);
     const rule = config.packageRules.find(rule => rule.postUpgradeTasks);
+    rule.matchFileNames = [manifestPath];
     rule.postUpgradeTasks.fileFilters = [
-      'contractor.yml', ...targets.map(target => normalizedTarget(target).replace(/[\\*?[\]{}()!+#@]/g, '\\$&')),
+      manifestPath, ...targets.map(target => normalizedTarget(target).replace(/[\\*?[\]{}()!+#@]/g, '\\$&')),
     ];
     files[renovatePath] = json(config);
     files[runnerPath] = templates.runner;

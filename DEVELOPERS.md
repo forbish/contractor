@@ -11,7 +11,7 @@
 
 ## Run checks locally
 
-Use Python 3.10 or newer with pytest, Node.js, and ShellCheck. Install the YAML dependencies before running the checks. Run the Python tests on a POSIX filesystem to exercise the executable-bit behavior.
+Use Python 3.10 or newer with pytest, Node.js, and ShellCheck. Install the manifest dependencies before running the checks. Run the Python tests on a POSIX filesystem to exercise the executable-bit behavior.
 
 The managed Python runtime follows the default Python shipped by our chosen Ubuntu LTS baseline. It is Python 3.12 from Ubuntu 24.04 LTS today. The composite Action and project workflows select the minor version so `setup-python` can use a current patch. Renovate allows patch releases within the selected minor for each job. CI also tests Python 3.10 during the Ubuntu 22.04 LTS transition. Announce any increase to the CLI minimum before updating the compatibility job, and review the 3.10 floor when Ubuntu 22.04 standard support ends on 31 May 2027. [Ubuntu Python versions](https://ubuntu.com/developers/docs/reference/availability/python/) · [Ubuntu 22.04 support lifecycle](https://ubuntu.com/22-04)
 
@@ -23,7 +23,7 @@ node --test tests/test_setup_wizard.mjs
 shellcheck install.sh tools/verify-release-artifacts.sh
 ```
 
-The repository’s own `contractor.yml` tracks the Renovate schema and the release contract copied from `repo-template`. Run `python3 tools/sync-vendored.py --check` to verify the copies. Review changes to the release contract and update its source pin and copies together.
+The repository’s own `contractor.json5` tracks the Renovate schema and the release contract copied from `repo-template`. Run `python3 tools/sync-vendored.py --check` to verify the copies. Review changes to the release contract and update its source pin and copies together.
 
 Trunk is available for local linting. CI validates the Renovate configs with the version pinned in the CI workflow.
 

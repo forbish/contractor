@@ -19,8 +19,10 @@ A Renovate extension that keeps files from third-party vendors up to date in you
 ## Quick start
 
 1. Open the [setup wizard](https://forbish.github.io/contractor/) and select what to copy, where it belongs, and how to handle updates.
-2. Add the generated files to your repo. Import an existing `contractor.yml` first, and merge generated Renovate settings into any existing config.
+2. Add the generated files to your repo. Import an existing manifest first, and merge generated Renovate settings into any existing config.
 3. Run the wizard’s first-sync command, review the diff, and commit the manifest, vendored files, and drift workflow.
+
+Use one manifest per repository. The default is `contractor.json`. For comments, use `contractor.jsonc` or `contractor.json5`. The [manual](https://forbish.github.io/contractor/guide.html#hosted-renovate) lists the search order and legacy filenames.
 
 For a terminal-only setup, see the [manual setup guide](https://forbish.github.io/contractor/guide.html#manual-setup). The [manifest schema](schemas/contractor.schema.json) provides editor validation.
 
@@ -39,7 +41,7 @@ flowchart TB
     accTitle: How Contractor tracks and syncs upstream files
     accDescr: Renovate updates pins for GitHub sources. A maintainer syncs a hosted Renovate PR, or the self-hosted runner syncs before opening it. A fixed URL is refreshed explicitly. Contractor records checksums and checks the committed copies for drift.
 
-    subgraph Sources["Sources in contractor.yml"]
+    subgraph Sources["Sources in the Contractor manifest"]
         direction LR
         Asset["Release asset<br/>Track release version"]
         Tag["Repository file at a tag<br/>Track Git tag"]

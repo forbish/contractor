@@ -15,7 +15,7 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
         command.extend(["--ref", published_ref])
     subprocess.run(command, check=True)
 
-    assert {path.name for path in tmp_path.iterdir()} == {"index.html", "guide.html", "yaml.mjs", "yaml-LICENSE.txt", "js-yaml.esm.min.mjs.map"}
+    assert {path.name for path in tmp_path.iterdir()} == {"index.html", "guide.html", "yaml.mjs", "json5.mjs", "json5-LICENSE.md", "yaml-LICENSE.txt", "js-yaml.esm.min.mjs.map"}
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
     guide = (tmp_path / "guide.html").read_text(encoding="utf-8")
     assert 'href="guide.html"' in html
@@ -35,6 +35,8 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert release_tag is not None and release_ref is not None
     assert action_pin[1] == (published_ref or release_ref[1])
     assert config["cliTag"] == release_tag[1]
+    legacy = release_tag[1] == "v1.0.0" and published_ref is None
+    assert config["manifestPath"] == ("contractor.yml" if legacy else "contractor.json")
     assert "tools/sync-vendored.py" not in config["drift"]
     assert config["cliUrl"].endswith(f"/{action_pin[1]}/tools/sync-vendored.py")
     command = config["selfHosted"]["packageRules"][0]["postUpgradeTasks"]["commands"][0]

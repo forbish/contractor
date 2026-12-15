@@ -33,7 +33,7 @@
       <h2 id="setup">First sync</h2>
       <p>Python 3.12 is the recommended runtime. It is the <a href="https://ubuntu.com/developers/docs/reference/availability/python/">default in Ubuntu 24.04 LTS</a>, which Contractor uses as its runtime baseline. The CLI still supports Python 3.10 for users on Ubuntu 22.04 LTS while they upgrade. Python.org ended support for 3.10 in October 2026, so use an interpreter that continues to receive security updates from your operating system vendor, or upgrade to a maintained Python version.</p>
       <ol>
-        <li>Open the <a href="./">setup wizard</a>. Import your existing <code>contractor.yml</code> if you have one, then pick the upstream files, local destinations, and update mode.</li>
+        <li>Open the <a href="./">setup wizard</a>. Import your existing <code>contractor.json</code> if you have one, then pick the upstream files, local destinations, and update mode.</li>
         <li>Save the generated files at the paths shown. Merge the generated settings into any existing Renovate configuration.</li>
         <li>Run the wizard’s sync command with Python 3.10 or newer. It uses the same pinned Contractor CLI as the generated drift workflow.</li>
         <li>Review and commit the manifest, synchronized files, and workflow together.</li>
@@ -45,21 +45,29 @@
       <p>Run the installer from your repository root with Python 3.10 or newer.</p>
       <pre class="code" tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/forbish/contractor/main/install.sh | sh</code></pre>
       <p>It installs <code>tools/sync-vendored.py</code>, creates a starter manifest and drift workflow, and adds the Renovate preset when it can safely edit the configuration. Set the workflow’s push filter to your default branch if it differs from <code>main</code>. To replace an installed copy, set <code>VENDORED_REPLACE=1</code> for <code>sh</code>. Set <code>VENDORED_REF</code> to install an explicit ref.</p>
-      <p>Install the pinned YAML dependency in a Python virtual environment using the command printed by the installer.</p>
+      <p>Install the pinned manifest dependencies in a Python virtual environment using the command printed by the installer.</p>
       <p>This manifest copies the licence file from a tagged GitHub repository.</p>
-      <pre class="code" tabindex="0"><code># yaml-language-server: $schema=https://raw.githubusercontent.com/forbish/contractor/main/schemas/contractor.schema.json
-vendors:
-  - id: checkout-license
-    datasource: github-releases
-    depName: actions/checkout
-    versioning: semver
-    currentValue: v7.0.1
-    fetch:
-      type: github-tagged-files
-      repo: actions/checkout
-    files:
-      - source: LICENSE
-        target: vendor/checkout-LICENSE</code></pre>
+      <pre class="code" tabindex="0"><code>{
+  "vendors": [
+    {
+      "id": "checkout-license",
+      "datasource": "github-releases",
+      "depName": "actions/checkout",
+      "versioning": "semver",
+      "currentValue": "v7.0.1",
+      "fetch": {
+        "type": "github-tagged-files",
+        "repo": "actions/checkout"
+      },
+      "files": [
+        {
+          "source": "LICENSE",
+          "target": "vendor/checkout-LICENSE"
+        }
+      ]
+    }
+  ]
+}</code></pre>
       <pre class="code" tabindex="0"><code>python3 tools/sync-vendored.py --id checkout-license
 python3 tools/sync-vendored.py --check</code></pre>
     </section>
@@ -81,7 +89,8 @@ python3 tools/sync-vendored.py --check</code></pre>
 
     <section aria-labelledby="renovate">
       <h2 id="renovate">Update modes</h2>
-      <p>The Renovate preset reads versioned entries from the root <code>contractor.yml</code>. The wizard marks tag formats that it cannot track for manual updates.</p>
+      <p>Use one manifest per repository. Contractor checks <code>contractor.json</code>, <code>contractor.jsonc</code> and <code>contractor.json5</code> at the root, then in <code>.github/</code> and <code>.gitlab/</code>. It next checks <code>.contractorrc</code> and the same three extensions at the root. The first match wins. Legacy <code>contractor.yml</code> and <code>vendored.json</code> are CLI fallbacks.</p>
+      <p>The Renovate preset matches every supported Contractor path. When moving a manifest, remove the old copy and update any self-hosted <code>matchFileNames</code> and <code>fileFilters</code>. File targets remain relative to the repository root. The wizard marks tag formats that it cannot track for manual updates.</p>
 
       <h3 id="manual-sync">Manual</h3>
       <p>Edit the GitHub pin or select a direct URL, run sync, and review the resulting file and manifest changes. For a fixed URL, running sync fetches the current contents and refreshes the stored digest. Review the change before committing it.</p>

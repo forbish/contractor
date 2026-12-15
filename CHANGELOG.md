@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Default to `contractor.json` and discover JSON, JSONC and JSON5 manifests in Renovate-style locations. Existing YAML manifests remain supported.
+- Require manual review for dependency changes to the release and promotion workflows.
+
 ## [1.0.0]
 
 - Launch Contractor, the successor to Vendored.
