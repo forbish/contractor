@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.3]
+
+<!-- vendored-release-source: e424d797b79d8fb3b26f57211e4bb023d46235b4 -->
+
 - Use the new Contractor carton logo in the README, setup wizard, manual and browser tabs.
 
 ## [1.0.2]
@@ -30,7 +34,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/forbish/contractor/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/forbish/contractor/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/forbish/contractor/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/forbish/contractor/releases/tag/v1.0.0
