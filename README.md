@@ -22,7 +22,7 @@ A Renovate extension that keeps files from third-party vendors up to date in you
 2. Add the generated files to your repo. Import an existing manifest first, and merge generated Renovate settings into any existing config.
 3. Run the wizard’s first-sync command, review the diff, and commit the manifest, vendored files, and drift workflow.
 
-Use one manifest per repository. The default is `contractor.json`. For comments, use `contractor.jsonc` or `contractor.json5`. The [manual](https://forbish.github.io/contractor/guide.html#hosted-renovate) lists the search order and legacy filenames.
+Use one manifest per repository. New projects use `.github/contractor.json5` alongside `.github/renovate.json5`. Existing manifest paths remain supported. The [manual](https://forbish.github.io/contractor/guide.html#hosted-renovate) lists the search order and legacy filenames.
 
 For a terminal-only setup, see the [manual setup guide](https://forbish.github.io/contractor/guide.html#manual-setup). The [manifest schema](schemas/contractor.schema.json) provides editor validation.
 

@@ -26,7 +26,7 @@ def main() -> None:
 
     templates = {
         # v1.0.0 discovers the old filename and also accepts strict JSON in it.
-        "manifestPath": "contractor.yml" if installer["VENDORED_RELEASE_TAG"] == "v1.0.0" and cli_ref == bootstrap_ref else "contractor.json",
+        "manifestPath": "contractor.yml" if installer["VENDORED_RELEASE_TAG"] == "v1.0.0" and cli_ref == bootstrap_ref else installer["MANIFEST_PATH"].as_posix(),
         "manifestSchema": installer["MANIFEST_SCHEMA"],
         "drift": drift,
         "cliTag": installer["VENDORED_RELEASE_TAG"],

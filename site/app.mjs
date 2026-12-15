@@ -87,7 +87,7 @@ const temporarySync = `(
 let manifest = { $schema: templates.manifestSchema, vendors: [] };
 let manifestEdited = false;
 let generated = {};
-let selected = 'contractor.json';
+let selected = '.github/contractor.json5';
 
 function paintOutput(value) {
   output.replaceChildren();

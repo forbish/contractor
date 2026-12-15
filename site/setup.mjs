@@ -292,7 +292,7 @@ export function generateFiles(settings, templates, manifest = addFile({ vendors:
 
   // Escape the pattern operator and its escape character before YAML quoting.
   const branchPattern = branch.replace(/[\\+]/g, '\\$&');
-  const manifestPath = templates.manifestPath ?? 'contractor.json';
+  const manifestPath = templates.manifestPath ?? '.github/contractor.json5';
   const files = {
     [manifestPath]: json({ $schema: templates.manifestSchema, ...manifest }),
     [driftPath]: templates.drift.replace('branches: [main]', `branches: [${JSON.stringify(branchPattern)}]`),

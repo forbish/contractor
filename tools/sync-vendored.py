@@ -25,7 +25,7 @@ from types import TracebackType
 from typing import Protocol, cast
 
 __version__ = "1.0.1"
-MANIFEST_PATH = Path("contractor.json")
+MANIFEST_PATH = Path(".github/contractor.json5")
 LEGACY_MANIFEST_PATH = Path("vendored.json")
 EXECUTABLE_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
 DEFAULT_REF_TEMPLATE = "{{version}}"
@@ -964,7 +964,7 @@ def write_bootstrap(root: Path) -> list[tuple[Path, str]]:
         # The first released Action only discovers the old filename. This
         # compatibility step runs in the disposable checkout until promotion.
         verify = "      - name: Verify vendored sources are in sync"
-        workflow = workflow.replace(verify, "      - run: cp --no-clobber contractor.json contractor.yml\n" + verify)
+        workflow = workflow.replace(verify, "      - run: cp --no-clobber .github/contractor.json5 contractor.yml\n" + verify)
     ensure(root / ".github" / "workflows" / "vendored-sync.yml", workflow)
 
     existing = find_renovate_config(root)
@@ -1005,7 +1005,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--manifest",
-        help="Path to the manifest file (default: <root>/contractor.json).",
+        help="Path to the manifest file (default for new projects: .github/contractor.json5).",
     )
     parser.add_argument(
         "--bootstrap",

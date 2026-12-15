@@ -1,8 +1,8 @@
 name: Contractor drift check
-description: Check that the files in contractor.json match their pinned upstream content.
+description: Check that the files in a Contractor manifest match their pinned upstream content.
 inputs:
   root:
-    description: Consumer repository directory containing contractor.json
+    description: Consumer repository directory containing the Contractor manifest
     default: .
 runs:
   using: composite
