@@ -1,156 +1,264 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A Renovate extension for syncing upstream files into your repository.">
-  <title>Contractor</title>
-  <link rel="icon" type="image/svg+xml" href="contractor.svg">
-  <!-- wizard-styles -->
-</head>
-<body>
-  <header>
-    <h1>
-      <a class="brand" href="./">
-        <img src="contractor.svg" width="36" height="36" alt="">
-        Contractor
-      </a>
-    </h1>
-    <nav aria-label="Project">
-      <a href="guide.html">Documentation</a>
-      <a href="https://github.com/forbish/contractor">GitHub</a>
-      <button class="theme" type="button" id="theme" hidden>
-        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <circle cx="12" cy="12" r="4"/>
-          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>
-        </svg>
-        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-          <path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>
-        </svg>
-      </button>
-    </nav>
-  </header>
-  <main>
-    <p class="intro">Sync upstream scripts, configs, and schemas into your repository. Renovate finds new versions, and Contractor copies the pinned files to the paths you choose. Pick hosted or self-hosted Renovate for update PRs, or use manual mode to sync files yourself.</p>
-    <noscript><p>Enable JavaScript to generate files, or follow the <a href="guide.html#manual-setup">manual setup guide</a>.</p></noscript>
-    <section class="panel manifest-panel" aria-labelledby="manifest-heading">
-      <h2 id="manifest-heading">Contractor files</h2>
-      <p id="manifest-empty">Add a file or import a manifest to build the list.</p>
-      <div class="manifest-table" id="manifest-table" hidden>
-        <table aria-labelledby="manifest-heading">
-          <thead>
-            <tr>
-              <th scope="col">Local target</th>
-              <th scope="col">Upstream source</th>
-              <th scope="col">Pin</th>
-              <th scope="col">Action</th>
-            </tr>
-          </thead>
-          <tbody id="manifest-rows"></tbody>
-        </table>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Set up Contractor to keep files from third-party vendors up to date with Renovate."
+    />
+    <title>Contractor setup wizard</title>
+    <link rel="icon" type="image/svg+xml" href="contractor.svg" />
+    <!-- wizard-styles -->
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="./">
+          <img src="contractor.svg" width="40" height="40" alt="" />
+          Contractor
+        </a>
+        <nav aria-label="Project">
+          <a aria-current="page" href="./">Setup wizard</a>
+          <a href="guide.html" target="_blank" rel="noopener">User manual ↗</a>
+          <a href="https://github.com/forbish/contractor" target="_blank" rel="noopener">GitHub ↗</a>
+          <button class="theme" type="button" id="theme" hidden>
+            <svg
+              class="theme-sun"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19" />
+            </svg>
+            <svg
+              class="theme-moon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            >
+              <path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z" />
+            </svg>
+          </button>
+        </nav>
       </div>
-    </section>
-    <div class="workspace">
-      <section class="panel" aria-labelledby="configuration">
-        <h2 id="configuration">Configuration</h2>
-        <details class="manifest-import">
-          <summary>Import an existing manifest</summary>
-          <label for="manifest-text">Paste the manifest</label>
-          <textarea id="manifest-text" rows="4" spellcheck="false"></textarea>
-          <div class="actions">
-            <button type="button" id="import-manifest">Import JSON</button>
+    </header>
+    <!-- theme -->
+    <main>
+      <div class="hero">
+        <h1 tabindex="-1" id="title">Which files should Contractor maintain?</h1>
+        <p id="lead">Loading the setup wizard…</p>
+        <noscript>
+          Enable JavaScript or follow the
+          <a href="guide.html#manual-setup">terminal setup guide</a>.
+        </noscript>
+      </div>
+      <div class="steps" aria-label="Setup progress" role="group">
+        <span>
+          <b>1</b>
+          Files
+        </span>
+        <i></i>
+        <span>
+          <b>2</b>
+          Updates
+        </span>
+        <i></i>
+        <span>
+          <b>3</b>
+          Review & sync
+        </span>
+      </div>
+      <section id="one" class="grid">
+        <form class="card" id="entry">
+          <div class="row">
+            <h2>Add a file</h2>
+            <button type="button" id="example" disabled class="link">Try an example</button>
           </div>
-          <label for="manifest-file">Or choose a JSON, JSONC, JSON5 or YAML file. Export uses JSON and omits comments.</label>
-          <input id="manifest-file" type="file" accept=".json,.json5,.jsonc,.contractorrc,.yml,.yaml,application/yaml,application/json">
-          <p id="import-status" role="status"></p>
-        </details>
-        <form id="setup" autocomplete="off" novalidate>
-          <div class="inputs">
-            <label for="source-type">Source type</label>
-            <select id="source-type" name="sourceType" disabled>
-              <option value="github-tagged-files">File at a GitHub tag</option>
-              <option value="github-ref-files">File at a GitHub commit</option>
-              <option value="github-release-asset">GitHub release asset</option>
-              <option value="url-files">Direct URL</option>
-            </select>
-            <div data-sources="github-tagged-files github-ref-files github-release-asset">
-              <label for="repository">GitHub repository</label>
-              <input id="repository" name="repository" value="actions/checkout" spellcheck="false">
-            </div>
-            <div data-sources="github-tagged-files github-release-asset">
-              <label for="tag">GitHub tag</label>
-              <input id="tag" name="tag" value="v7.0.1" spellcheck="false">
-            </div>
-            <div data-sources="github-ref-files" hidden>
-              <label for="ref">Upstream Git ref</label>
-              <input id="ref" name="ref" value="main" spellcheck="false">
-              <label for="commit">Commit SHA</label>
-              <input id="commit" name="commit" placeholder="40-character commit SHA" spellcheck="false">
-            </div>
-            <div data-sources="github-tagged-files github-ref-files">
-              <label for="source">Upstream file</label>
-              <input id="source" name="source" value="LICENSE" spellcheck="false">
-            </div>
-            <div data-sources="github-release-asset" hidden>
-              <label for="asset">Release filename</label>
-              <input id="asset" name="asset" placeholder="tool-linux-amd64" spellcheck="false">
-            </div>
-            <div data-sources="url-files" hidden>
-              <label for="url">Download URL</label>
-              <input id="url" name="url" type="url" placeholder="https://example.org/config.json" spellcheck="false">
-              <label for="digest">SHA-256</label>
-              <input id="digest" name="digest" placeholder="64-character checksum" spellcheck="false">
-            </div>
-            <label for="target">Local target</label>
-            <input id="target" name="target" value="vendor/checkout-LICENSE" spellcheck="false" required>
-            <label for="branch">Default branch</label>
-            <input id="branch" name="branch" value="main" spellcheck="false" required>
+          <div class="types" role="group" aria-label="File source">
+            <button
+              type="button"
+              data-type="github-tagged-files"
+              data-fields="repository tag source"
+              data-tip="Copy a file from the source tree at a specific GitHub tag."
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h9l10 10-9 9L3 12Z M8 8h.1" /></svg>
+              Git tag
+            </button>
+            <button
+              type="button"
+              data-type="github-ref-files"
+              data-fields="repository ref commit source"
+              data-tip="Follow a branch or ref on GitHub, pinned to a specific commit."
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 3v12m0 0a3 3 0 1 0 .1 0M6 15c0-6 12-1 12-9m0 0a2.5 2.5 0 1 0-.1 0" />
+              </svg>
+              Git ref
+            </button>
+            <button
+              type="button"
+              data-type="github-release-asset"
+              data-fields="repository tag asset"
+              data-tip="Download a named attachment published with a GitHub release."
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+              </svg>
+              Release asset
+            </button>
+            <button
+              type="button"
+              data-type="url-files"
+              data-fields="url digest"
+              data-tip="Sync downloads the file and records its SHA-256. Renovate does not poll this URL."
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"
+                />
+              </svg>
+              Direct URL
+            </button>
           </div>
-          <label class="executable"><input type="checkbox" name="executable"> Make the local file executable</label>
-          <div class="actions">
-            <button type="submit" class="primary">Add file</button>
-            <span id="edit-status" role="status"></span>
+          <p id="tip" class="hint"></p>
+          <div id="fields"></div>
+          <label>
+            <input type="checkbox" name="executable" />
+            Make this file executable
+          </label>
+          <p class="error" role="alert" id="err"></p>
+          <div class="row foot">
+            <button class="link" type="button" id="clear" disabled>Clear fields</button>
+            <button class="primary" id="add" disabled>＋ Add file</button>
           </div>
-          <fieldset id="renovate-mode">
-            <legend>Mode</legend>
-            <div class="modes">
-              <label><input type="radio" name="mode" value="hosted" checked><span><strong>Hosted Renovate</strong><small>Mend opens pin PRs. You run sync on each PR.</small></span></label>
-              <label><input type="radio" name="mode" value="self-hosted"><span><strong>Self-hosted Renovate</strong><small>Your runner refreshes files in the PR.</small></span></label>
-              <label><input type="radio" name="mode" value="manual"><span><strong>Manual</strong><small>Update and sync sources yourself.</small></span></label>
-            </div>
-            <label class="executable" id="commit-cli" hidden><input type="checkbox" name="commitCli" disabled> Track a CLI copy for local use at <code>vendor/vendored/sync-vendored.py</code></label>
-          </fieldset>
         </form>
-      </section>
-      <section class="panel preview" aria-labelledby="preview">
-        <h2 id="preview">Preview</h2>
-        <div class="files" id="files" role="group" aria-label="Generated files"></div>
-        <p class="path" id="output-path"></p>
-        <pre class="code" tabindex="0" aria-label="Generated file contents"><code id="output">Open the built wizard to generate files.</code></pre>
-        <div class="actions">
-          <button type="button" class="primary" id="copy" disabled>Copy</button>
-          <button type="button" id="download" disabled>Download</button>
-          <span id="status" role="status"></span>
+        <div class="card">
+          <div class="row">
+            <h2>
+              Your manifest
+              <span class="count"></span>
+            </h2>
+            <button class="link" id="open" disabled>Import existing</button>
+          </div>
+          <div id="list" aria-live="polite"></div>
+          <div id="empty" class="empty">
+            <div>
+              <img src="contractor.svg" alt="" />
+              <h3>No files yet</h3>
+              <p>Add a file or import a manifest to see what Contractor will maintain.</p>
+            </div>
+          </div>
+          <button class="primary full" id="next" disabled>Choose updates →</button>
         </div>
       </section>
-    </div>
-    <section class="panel apply" aria-labelledby="apply">
-      <div>
-        <h2 id="apply">Apply in your repository</h2>
-        <ol>
-          <li>Add the files at the paths shown in Preview. If you already have a manifest, import it first and keep only one copy and review the merged manifest. Merge updates into existing workflows or Renovate config. <span id="mode-files"></span></li>
-        </ol>
-        <p>The generated drift workflow runs the Contractor GitHub Action. The Action supplies its own CLI.</p>
-      </div>
-      <div>
-        <ol start="2">
-          <li><span id="sync-help"></span><pre class="code" tabindex="0"><code id="sync-command"></code></pre></li>
-          <li>Review the diff and commit the setup, updated manifest, and vendored files together. Delete any formerly vendored files you also want removed from Git.</li>
-          <li id="mode-help"><a href="guide.html#renovate">Setup guide</a></li>
-        </ol>
-      </div>
-    </section>
-  </main>
-  <!-- wizard-app -->
-</body>
+      <dialog id="importer" aria-labelledby="import-title">
+        <div class="row">
+          <h2 id="import-title">Import manifest</h2>
+          <button class="link" id="close">Close</button>
+        </div>
+        <p>
+          Choose a JSON, JSON5, JSONC or YAML file, or paste its contents. Entries are combined locally.
+          Comments and formatting are lost on export.
+        </p>
+        <input type="file" id="upload" aria-label="Choose a manifest" />
+        <textarea id="paste" rows="8" aria-label="Manifest contents"></textarea>
+        <p class="error" role="alert" id="problem"></p>
+        <button class="primary full" id="import">Import files</button>
+      </dialog>
+      <section id="two" class="grid" hidden>
+        <div class="card">
+          <h2>Who runs sync?</h2>
+          <label class="pick">
+            <input type="radio" name="mode" value="hosted" checked />
+            <span>
+              Hosted Renovate
+              <small>
+                Renovate opens a pull request with the new pin. You run Contractor on that branch and commit
+                the updated files and checksums.
+              </small>
+            </span>
+          </label>
+          <label class="pick">
+            <input type="radio" name="mode" value="self-hosted" />
+            <span>
+              Self-hosted Renovate
+              <small>
+                Your runner calls Contractor. The new pin, files and checksums arrive together in the same
+                pull request.
+              </small>
+            </span>
+          </label>
+          <label id="cliBox" class="item" hidden>
+            <input type="checkbox" id="cli" name="commitCli" />
+            Also keep a CLI copy in
+            <code>vendor/vendored/</code>
+            and track release tags.
+          </label>
+          <label class="pick">
+            <input type="radio" name="mode" value="manual" />
+            <span>
+              Manual sync
+              <small>You update pins and run Contractor yourself. CI still checks for drift.</small>
+            </span>
+          </label>
+          <p id="tracked" class="foot"></p>
+        </div>
+        <div class="card">
+          <h2>Repository settings</h2>
+          <br />
+          <label>
+            Default branch
+            <input id="branch" required aria-describedby="issue" value="main" />
+          </label>
+          <p class="hint">The drift check runs on pull requests and pushes to this branch.</p>
+          <p id="needs" class="foot"></p>
+          <a id="help" href="guide.html" target="_blank" rel="noopener">Setup instructions ↗</a>
+          <p id="issue" class="error" role="alert"></p>
+          <div class="row foot">
+            <button id="back">← Files</button>
+            <button class="primary" id="generate">Review files →</button>
+          </div>
+        </div>
+      </section>
+      <section id="three" hidden>
+        <div class="card">
+          <div class="row">
+            <h2>Apply the configuration</h2>
+            <button id="change">← Change settings</button>
+          </div>
+          <p>Create missing files. If a path already exists, compare and merge your changes before saving.</p>
+          <div id="paths" role="group" aria-label="Generated files"></div>
+          <p id="advice"></p>
+          <pre id="out" aria-label="File contents" tabindex="0"></pre>
+          <div class="row">
+            <button id="download">Download file</button>
+            <button id="copy">Copy contents</button>
+          </div>
+        </div>
+        <br />
+        <div class="card">
+          <div class="row">
+            <h2>Run the first sync</h2>
+            <button id="copySync">Copy command</button>
+          </div>
+          <p>
+            From your repository root, run this in a POSIX shell with Python 3.12 and curl. It creates a
+            temporary environment, syncs your files and checks for drift.
+          </p>
+          <pre id="cmd" aria-label="First sync command" tabindex="0"></pre>
+          <h3>Review the diff and commit</h3>
+          <p id="finish"></p>
+        </div>
+      </section>
+    </main>
+    <!-- wizard-app -->
+  </body>
 </html>

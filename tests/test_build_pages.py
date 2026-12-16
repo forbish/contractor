@@ -20,9 +20,19 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     guide = (tmp_path / "guide.html").read_text(encoding="utf-8")
     assert (tmp_path / "contractor.svg").read_bytes() == (builder.parents[1] / "docs/contractor.svg").read_bytes()
     for page in (html, guide):
-        assert '<link rel="icon" type="image/svg+xml" href="contractor.svg">' in page
+        assert re.search(r'<link rel="icon" type="image/svg\+xml" href="contractor.svg"\s*/?>', page)
+        assert 'id="theme"' in page and 'prefers-color-scheme' in page
+        assert '<!-- theme -->' not in page
+        ids = re.findall(r'\bid="([^"]+)"', page.split('<script type="application/json"')[0])
+        assert len(ids) == len(set(ids))
+        assert set(re.findall(r'href="#([^"]+)"', page)) <= set(ids)
         assert '<img src="contractor.svg"' in page
     assert 'href="guide.html"' in html
+    assert set(re.findall(r'data-type="([^"]+)"', html)) == {
+        'github-tagged-files', 'github-ref-files', 'github-release-asset', 'url-files'
+    }
+    markup = html.split('<script type="application/json"')[0]
+    assert set(re.findall(r"\bel\('([\w-]+)'\)", html)) <= set(re.findall(r'id="([^"]+)"', markup))
     assert 'href="./"' in guide
     assert "<style>" in guide
     for section in ("manual-setup", "hosted-renovate", "self-hosted-renovate", "verify-release"):

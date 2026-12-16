@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Set up vendor files, choose an update mode and review generated files in three steps. The README and manual now explain which sources Renovate can track.
+
 ## [1.0.3]
 
 <!-- vendored-release-source: e424d797b79d8fb3b26f57211e4bb023d46235b4 -->
