@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.4]
+
+<!-- vendored-release-source: 902fd234c9e9dd656b62a3b12477d9b3e2b2c990 -->
+
 - Set up vendor files, choose an update mode and review generated files in three steps. The README and manual now explain which sources Renovate can track.
 
 ## [1.0.3]
@@ -36,7 +40,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/forbish/contractor/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/forbish/contractor/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/forbish/contractor/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/forbish/contractor/compare/v1.0.0...v1.0.1
