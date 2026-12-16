@@ -41,7 +41,9 @@ def main() -> None:
     site = root / "site"
     html = (site / "index.html").read_text(encoding="utf-8")
     styles = (site / "style.css").read_text(encoding="utf-8")
+    theme = (site / "theme.js").read_text(encoding="utf-8")
     style_tag = f"<style>\n{styles}</style>"
+    theme_tag = f"<script>\n{theme}</script>"
     setup = (site / "setup.mjs").read_text(encoding="utf-8")
     setup = setup.replace("from 'js-yaml'", "from './yaml.mjs'")
     setup = setup.replace("from 'json5'", "from './json5.mjs'")
@@ -55,7 +57,7 @@ def main() -> None:
         f'<script type="application/json" id="wizard-templates">{data}</script>\n'
         f'<script type="module">\n{setup}\n{app_body}</script>'
     )
-    html = html.replace("<!-- wizard-styles -->", style_tag)
+    html = html.replace("<!-- wizard-styles -->", style_tag).replace("<!-- theme -->", theme_tag)
     html = html.replace("<!-- wizard-app -->", scripts)
     args.output.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / "docs/contractor.svg", args.output / "contractor.svg")
@@ -69,7 +71,7 @@ def main() -> None:
     (args.output / "index.html").write_text(html, encoding="utf-8")
     guide = (site / "guide.html").read_text(encoding="utf-8")
     (args.output / "guide.html").write_text(
-        guide.replace("<!-- wizard-styles -->", style_tag), encoding="utf-8"
+        guide.replace("<!-- wizard-styles -->", style_tag).replace("<!-- theme -->", theme_tag), encoding="utf-8"
     )
 
 

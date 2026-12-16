@@ -1,77 +1,5 @@
-import { addFile, generateFiles, importManifest, isCliDestination, renovateTargets, withCliCopy } from './setup.mjs';
+import { addFile, generateFiles, importManifest, isCliDestination, renovateTargets } from './setup.mjs';
 
-const theme = document.querySelector('#theme');
-const themeKey = 'vendored-theme';
-const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-const page = document.documentElement;
-try {
-  const saved = localStorage.getItem(themeKey);
-  if (saved === 'light' || saved === 'dark') page.dataset.theme = saved;
-} catch {
-  // Theme selection still works if the browser blocks storage.
-}
-
-function updateThemeButton() {
-  const current = page.dataset.theme ?? (systemTheme.matches ? 'dark' : 'light');
-  const next = current === 'dark' ? 'light' : 'dark';
-  theme.dataset.current = current;
-  theme.dataset.next = next;
-  theme.title = `Switch to ${next} mode`;
-  theme.setAttribute('aria-label', theme.title);
-}
-
-updateThemeButton();
-theme.hidden = false;
-systemTheme.addEventListener('change', updateThemeButton);
-theme.addEventListener('click', () => {
-  page.dataset.theme = theme.dataset.next;
-  updateThemeButton();
-  try {
-    localStorage.setItem(themeKey, page.dataset.theme);
-  } catch {
-    // Leave the selected theme active for this page.
-  }
-});
-
-const form = document.querySelector('#setup');
-const sourceType = form.elements.sourceType;
-const sourceFields = form.querySelectorAll('[data-sources]');
-const commitCli = document.querySelector('#commit-cli');
-const table = document.querySelector('#manifest-table');
-const rows = document.querySelector('#manifest-rows');
-const emptyList = document.querySelector('#manifest-empty');
-const editStatus = document.querySelector('#edit-status');
-const manifestText = document.querySelector('#manifest-text');
-const manifestFile = document.querySelector('#manifest-file');
-const importStatus = document.querySelector('#import-status');
-const files = document.querySelector('#files');
-const output = document.querySelector('#output');
-const outputPath = document.querySelector('#output-path');
-const status = document.querySelector('#status');
-const copy = document.querySelector('#copy');
-const download = document.querySelector('#download');
-const modeFiles = document.querySelector('#mode-files');
-const syncHelp = document.querySelector('#sync-help');
-const syncCommand = document.querySelector('#sync-command');
-const help = document.querySelector('#mode-help');
-const helpLink = help.querySelector('a');
-const modeInstructions = {
-  manual: {
-    files: 'Use the manifest and drift check shown in Preview.',
-    help: 'Run sync yourself when an upstream changes. Update GitHub pins first, and review any changes to direct URL files and their checksums.',
-    section: 'manual-sync',
-  },
-  hosted: {
-    files: 'Merge the generated Renovate preset into your existing Renovate config or add the config if it is missing.',
-    help: 'Install the Mend Renovate GitHub App and grant it access to this repository. When Renovate opens a pin PR, run sync on the PR branch and commit the refreshed files.',
-    section: 'hosted-renovate',
-  },
-  'self-hosted': {
-    files: 'Merge the generated Renovate rule into your repo config. Add or merge the runner config and the Renovate workflow shown in Preview.',
-    help: 'Set the RENOVATE_TOKEN repository secret and run the Renovate workflow from the default branch. It installs the pinned CLI in the runner environment and uses it to refresh files in Renovate PRs.',
-    section: 'self-hosted-renovate',
-  },
-};
 const templates = JSON.parse(document.querySelector('#wizard-templates').textContent);
 const temporarySync = `(
   set -e
@@ -79,191 +7,289 @@ const temporarySync = `(
   trap 'rm -rf -- "$runtime"' EXIT
   python3 -m venv "$runtime/venv"
   curl -fsSL '${templates.cliUrl}' -o "$runtime/sync-vendored.py"
-  curl -fsSL '${templates.cliUrl.replace("/tools/sync-vendored.py", "/requirements.txt")}' -o "$runtime/requirements.txt"
+  curl -fsSL '${templates.cliUrl.replace('/tools/sync-vendored.py', '/requirements.txt')}' -o "$runtime/requirements.txt"
   "$runtime/venv/bin/python" -m pip install -r "$runtime/requirements.txt"
   "$runtime/venv/bin/python" "$runtime/sync-vendored.py" --root .
   "$runtime/venv/bin/python" "$runtime/sync-vendored.py" --root . --check
 )`;
+const el = (id) => document.getElementById(id);
+const entry = el('entry');
+const radios = [...document.querySelectorAll('[name=mode]')];
 let manifest = { $schema: templates.manifestSchema, vendors: [] };
-let manifestEdited = false;
-let generated = {};
-let selected = '.github/contractor.json5';
+const sources = [...document.querySelectorAll('[data-type]')];
+const exampleSource = sources[0];
+let currentSource = exampleSource;
+let dirty = false;
 
-function paintOutput(value) {
-  output.replaceChildren();
-  let start = 0;
-  for (const match of value.matchAll(/"(?:[^"\\]|\\.)*"(:)?/g)) {
-    output.append(value.slice(start, match.index));
-    const token = document.createElement('span');
-    token.className = match[1] ? 'key' : 'value';
-    token.textContent = match[0];
-    output.append(token);
-    start = match.index + match[0].length;
+const hints = {
+  repository: ['GitHub repository', 'owner/repository'],
+  tag: ['Tag', 'v1.2.3'],
+  source: ['Path in vendor repository', 'scripts/setup.sh'],
+  target: ['Destination in your repository', 'vendor/setup.sh'],
+  ref: ['Git ref', 'main'],
+  commit: ['Commit SHA', '40 hexadecimal characters'],
+  asset: ['Asset filename', 'setup.sh'],
+  url: ['Download URL', 'https://example.org/schema.json'],
+  digest: ['SHA-256', '64 hexadecimal characters'],
+};
+const make = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+for (const button of sources) {
+  button.onclick = () => {
+    if (button !== currentSource && confirmDiscard()) chooseSource(button);
+  };
+}
+function confirmDiscard() {
+  return !dirty || confirm('Discard the file you haven’t added yet?');
+}
+function chooseSource(button) {
+  currentSource = button;
+  dirty = false;
+  entry.reset();
+  el('err').textContent = '';
+  el('tip').textContent = button.dataset.tip;
+  el('fields').replaceChildren();
+  sources.forEach((source) => source.setAttribute('aria-pressed', source === button));
+  for (const name of (button.dataset.fields + ' target').split(' ')) {
+    const [label, sample] = hints[name],
+      l = make('label', label),
+      input = document.createElement('input');
+    if (!['repository', 'ref', 'tag'].includes(name)) l.className = 'wide';
+    input.name = name;
+    input.placeholder =
+      button.dataset.type === 'url-files' && name === 'target' ? 'vendor/schema.json' : sample;
+    input.required = true;
+    input.spellcheck = false;
+    l.append(input);
+    el('fields').append(l);
   }
-  output.append(value.slice(start));
 }
-
-function selectFile(path) {
-  selected = path;
-  for (const button of files.children) {
-    button.setAttribute('aria-pressed', String(button.dataset.path === path));
+entry.oninput = (e) => {
+  dirty = true;
+  e.target.removeAttribute('aria-invalid');
+  el('err').textContent = '';
+};
+el('clear').onclick = () => chooseSource(currentSource);
+el('example').onclick = () => {
+  if (!confirmDiscard()) return;
+  chooseSource(exampleSource);
+  Object.entries({
+    repository: 'actions/checkout',
+    tag: 'v7.0.1',
+    source: 'LICENSE',
+    target: 'vendor/checkout-LICENSE',
+  }).forEach(([k, v]) => (entry.elements[k].value = v));
+  dirty = true;
+  entry.elements.target.focus();
+};
+entry.onsubmit = (e) => {
+  e.preventDefault();
+  try {
+    manifest = addFile(manifest, {
+      ...Object.fromEntries(Array.from(new FormData(entry), ([key, value]) => [key, value.trim()])),
+      sourceType: currentSource.dataset.type,
+    });
+    chooseSource(currentSource);
+    renderManifest();
+    if (matchMedia('(max-width: 820px)').matches) el('next').scrollIntoView({ block: 'nearest' });
+  } catch (x) {
+    el('err').textContent = x.message;
+    entry.elements[x.field]?.setAttribute('aria-invalid', 'true');
+    entry.elements[x.field]?.focus();
   }
-  outputPath.textContent = path;
-  paintOutput(generated[path]);
-  status.textContent = '';
-}
-
-function readSettings() {
-  return Object.fromEntries(
-    Array.from(new FormData(form), ([key, value]) => [key, value.trim()]),
-  );
-}
-
-function renderManifestTable(current) {
-  rows.replaceChildren();
-  for (const vendor of current.vendors) {
+};
+el('open').onclick = () => el('importer').showModal();
+el('close').onclick = () => el('importer').close();
+el('upload').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  el('import').disabled = true;
+  try {
+    el('paste').value = await file.text();
+    el('problem').textContent = '';
+  } catch {
+    el('problem').textContent = 'Could not read this file.';
+  } finally {
+    el('import').disabled = false;
+    e.target.value = '';
+  }
+};
+el('import').onclick = () => {
+  try {
+    manifest = importManifest(manifest, el('paste').value);
+    renderManifest();
+    el('importer').close();
+    for (const id of ['paste', 'upload']) el(id).value = '';
+    el('problem').textContent = '';
+  } catch (x) {
+    el('problem').textContent = x.message;
+  }
+};
+function renderManifest() {
+  const list = el('list'),
+    tracked = renovateTargets(manifest);
+  list.replaceChildren();
+  let count = 0;
+  for (const vendor of manifest.vendors)
     for (const file of vendor.files) {
-      const row = rows.insertRow();
-      const target = document.createElement('th');
-      target.scope = 'row';
-      target.textContent = file.target;
-      row.append(target);
-      row.insertCell().textContent = file.url ??
-        [vendor.fetch.repo, file.source ?? vendor.fetch.asset].filter(Boolean).join(' / ');
-      const pin = vendor.currentDigest ?? vendor.currentValue ?? (file.digest ? 'SHA-256' : '');
-      row.insertCell().textContent = vendor.trackUpdates === false ? pin + ' (manual updates)' : pin;
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.textContent = 'Remove';
-      remove.setAttribute('aria-label', `Remove ${file.target}`);
-      remove.addEventListener('click', () => {
-        const index = row.sectionRowIndex;
-        if (isCliDestination(file.target)) form.elements.commitCli.checked = false;
-        manifest = { ...manifest, vendors: manifest.vendors.map(entry => entry.files.includes(file)
-          ? { ...entry, files: entry.files.filter(item => item !== file) }
-          : entry).filter(entry => entry.files.length) };
-        manifestChanged(`Removed ${file.target} from the list.`);
-        const next = rows.rows[Math.min(index, rows.rows.length - 1)];
-        (next?.querySelector('button') ?? form.elements.target).focus();
-      });
-      row.insertCell().append(remove);
+      count++;
+      const row = make('div', '', 'row item'),
+        details = make('div', ''),
+        remove = make('button', 'Remove', 'link');
+      remove.setAttribute('aria-label', 'Remove ' + file.target);
+      details.append(
+        make('strong', file.target),
+        make(
+          'small',
+          file.url ||
+            vendor.fetch.repo +
+              ' / ' +
+              (file.source ?? vendor.fetch.asset) +
+              ' @ ' +
+              vendor.currentValue +
+              (vendor.currentDigest ? ' (' + vendor.currentDigest.slice(0, 10) + ')' : ''),
+        ),
+        make('small', tracked.includes(file.target) ? 'Renovate can track this pin' : 'Manual refresh'),
+      );
+      remove.onclick = () => {
+        if (isCliDestination(file.target)) el('cli').checked = false;
+        const index = Array.from(list.children).indexOf(row);
+        manifest = {
+          ...manifest,
+          vendors: manifest.vendors
+            .map((a) => ({ ...a, files: a.files.filter((f) => f !== file) }))
+            .filter((a) => a.files.length),
+        };
+        renderManifest();
+        (
+          list.children[Math.min(index, list.children.length - 1)]?.querySelector('button') ??
+          entry.elements.target
+        ).focus();
+      };
+      row.append(details, remove);
+      list.append(row);
     }
-  }
-  table.hidden = rows.rows.length === 0;
-  emptyList.hidden = !table.hidden;
+  document.querySelector('.count').textContent = count;
+  el('next').disabled = !count;
+  el('empty').hidden = count > 0;
+  el('tracked').textContent = tracked.length
+    ? 'Renovate can track ' +
+      tracked.length +
+      ' of ' +
+      count +
+      (count === 1 ? ' file. ' : ' files. ') +
+      (count > tracked.length ? 'Refresh the remaining files manually.' : '')
+    : 'These files need an explicit sync. There are no pins for Renovate to track.';
+  for (const r of radios) r.parentElement.hidden = !tracked.length;
 }
-
-function render() {
-  commitCli.hidden = form.elements.mode.value !== 'self-hosted';
-  form.elements.commitCli.disabled = commitCli.hidden;
-  const settings = readSettings();
-  for (const field of sourceFields) {
-    field.hidden = !field.dataset.sources.split(' ').includes(settings.sourceType);
-  }
-  const manualOnly = !settings.commitCli && !renovateTargets(manifest).length &&
-    (manifestEdited || settings.sourceType === 'url-files');
-  const mode = manualOnly ? 'manual' : settings.mode;
-  const instructions = modeInstructions[mode];
-  modeFiles.textContent = instructions.files;
-  syncHelp.textContent = 'From the repo root, run this one-off sync. Python 3.12 is recommended, and Python 3.10 is the minimum. The command uses the same pinned CLI as the Action.';
-  syncCommand.textContent = temporarySync;
-  help.textContent = instructions.help;
-  helpLink.hash = instructions.section;
-  help.append(' ', helpLink);
-  files.replaceChildren();
-  try {
-    renderManifestTable(withCliCopy(manifest, settings, templates.cliTag));
-    if (!manifestEdited && !settings.commitCli) throw new Error('Add a file or import your manifest to generate setup files.');
-    generated = generateFiles(settings, templates, manifest);
-  } catch (error) {
-    renderManifestTable(manifest);
-    generated = {};
-    outputPath.textContent = '';
-    output.textContent = error.message;
-    status.textContent = '';
-    copy.disabled = download.disabled = true;
-    return;
-  }
-
-  const paths = Object.keys(generated);
-  for (const path of paths) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.path = path;
-    button.textContent = path.split('/').pop();
-    button.addEventListener('click', () => selectFile(path));
-    files.append(button);
-  }
-  selectFile(paths.includes(selected) ? selected : paths[0]);
-  copy.disabled = download.disabled = false;
+function showStep(n) {
+  ['one', 'two', 'three'].forEach((id, i) => (el(id).hidden = i !== n));
+  document.querySelectorAll('.steps span').forEach((s, i) => {
+    s.classList.toggle('active', i === n);
+    s.setAttribute('aria-current', i === n ? 'step' : 'false');
+  });
+  el('title').textContent = [
+    'Which files should Contractor maintain?',
+    renovateTargets(manifest).length ? 'How should updates arrive?' : 'Set up manual sync',
+    'Review your setup',
+  ][n];
+  el('lead').textContent = [
+    'Choose files from third-party vendors and tell Contractor where they belong in your repository.',
+    renovateTargets(manifest).length
+      ? 'Choose how Renovate and Contractor work together after your first sync.'
+      : 'Choose where CI should check your files after the first sync.',
+    'Everything is generated locally. Nothing has been written to your repository.',
+  ][n];
+  if (document.activeElement !== document.body) el('title').focus({ preventScroll: true });
+  scrollTo(0, 0);
 }
-
-function manifestChanged(message) {
-  manifestEdited = true;
-  render();
-  editStatus.textContent = message;
+const mode = () => (renovateTargets(manifest).length ? radios.find((r) => r.checked).value : 'manual');
+function explain() {
+  const section = { hosted: 'hosted-renovate', 'self-hosted': 'self-hosted-renovate', manual: 'manual-sync' }[
+    mode()
+  ];
+  el('help').hash = section;
+  el('issue').textContent = '';
+  el('cliBox').hidden = mode() !== 'self-hosted';
+  el('needs').textContent = {
+    hosted:
+      'Install the Mend Renovate app for this repository and merge the generated preset into your config.',
+    'self-hosted':
+      'Use one Renovate runner. The generated workflow supplies the CLI. Set RENOVATE_TOKEN as an Actions secret before running it.',
+    manual: 'No Renovate configuration is needed. Run sync when you want to refresh a file.',
+  }[mode()];
 }
-
-form.addEventListener('submit', event => {
-  event.preventDefault();
-  form.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid');
-  const settings = readSettings();
-  try {
-    manifest = addFile(manifest, settings);
-    manifestChanged(`Added ${settings.target}.`);
-  } catch (error) {
-    editStatus.textContent = error.message;
-    if (error.field) {
-      const input = form.elements[error.field];
-      input.setAttribute('aria-invalid', 'true');
-      input.focus();
+radios.forEach((r) => (r.onchange = explain));
+el('next').onclick = () => {
+  if (confirmDiscard()) {
+    chooseSource(currentSource);
+    explain();
+    showStep(1);
+  }
+};
+el('back').onclick = () => showStep(0);
+el('change').onclick = () => showStep(1);
+function copyText(btn, value) {
+  btn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      btn.textContent = 'Copied';
+    } catch {
+      btn.textContent = 'Select and copy manually';
     }
-  }
-});
-
-function loadManifest(text) {
-  try {
-    manifest = importManifest(manifest, text);
-    manifestChanged('');
-    importStatus.textContent = 'Manifest imported.';
-  } catch (error) {
-    importStatus.textContent = error.message;
-  }
+  };
 }
-
-document.querySelector('#import-manifest').addEventListener('click', () => loadManifest(manifestText.value));
-manifestFile.addEventListener('change', async () => {
-  if (!manifestFile.files.length) return;
+el('generate').onclick = () => {
   try {
-    loadManifest(await manifestFile.files[0].text());
-  } catch {
-    importStatus.textContent = 'Could not read the selected file.';
+    const files = generateFiles(
+      { branch: el('branch').value.trim(), mode: mode(), commitCli: el('cli').checked },
+      templates,
+      manifest,
+    );
+    el('issue').textContent = '';
+    el('paths').replaceChildren();
+    for (const [path, content] of Object.entries(files)) {
+      const b = make('button', path);
+      el('paths').append(b);
+      b.onclick = () => {
+        for (const child of el('paths').children) child.setAttribute('aria-pressed', child === b);
+        el('out').textContent = content;
+        el('out').scrollTop = 0;
+        el('advice').textContent =
+          path === templates.manifestPath
+            ? 'Keep one manifest. Compare imports with the original before replacing it. Export removes comments. Update self-hosted path filters if you keep a different filename.'
+            : path.endsWith('.yml')
+              ? 'Add this workflow once. Reconcile any existing workflow before saving.'
+              : 'Merge these settings into your existing configuration. Preserve unrelated rules.';
+        el('copy').textContent = 'Copy contents';
+        copyText(el('copy'), content);
+        el('download').onclick = () => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([content]));
+          a.download = path.split('/').pop();
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        };
+      };
+    }
+    el('paths').firstChild.click();
+    el('cmd').textContent = temporarySync;
+    el('copySync').textContent = 'Copy command';
+    copyText(el('copySync'), temporarySync);
+    el('finish').textContent =
+      'Commit the manifest with its checksums, the synced files and the setup changes together. ' +
+      el('needs').textContent;
+    showStep(2);
+  } catch (x) {
+    el('issue').textContent = x.message;
+    if (x.field === 'branch') el('branch').focus();
   }
-  manifestFile.value = '';
-});
-
-form.addEventListener('input', event => {
-  event.target.removeAttribute('aria-invalid');
-  if (['branch', 'mode', 'commitCli'].includes(event.target.name)) render();
-});
-sourceType.addEventListener('change', render);
-sourceType.disabled = false;
-copy.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(generated[selected]);
-    status.textContent = 'Copied.';
-  } catch {
-    status.textContent = 'Clipboard unavailable. Select the preview text or download the file.';
-  }
-});
-download.addEventListener('click', () => {
-  const file = new Blob([generated[selected]], { type: 'text/plain;charset=utf-8' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = selected.split('/').pop();
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  status.textContent = `Save to ${selected}.`;
-});
-
-render();
+};
+chooseSource(exampleSource);
+renderManifest();
+showStep(0);
+for (const id of ['example', 'add', 'clear', 'open']) el(id).disabled = false;
