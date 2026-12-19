@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [1.0.9]
+
+<!-- vendored-release-source: e7ad2fbf53128f8e8ad67cac41cd90c8f2e754f7 -->
+
+- Include the changes through [e7ad2fb](https://github.com/forbish/contractor/compare/v1.0.8...e7ad2fbf53128f8e8ad67cac41cd90c8f2e754f7).
+
+
+
+
+### 📦 Dependencies
+* Update actions/create-github-app-token action to v3.5.0 by @renovate[bot] in https://github.com/forbish/contractor/pull/25
+### Other Changes
+* Promote Contractor v1.0.8 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/29
+
 ## [1.0.8]
 
 <!-- vendored-release-source: 4e9b1794ca7e3586300d9455790bea2083b3bd49 -->
@@ -94,7 +108,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.8...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.9...HEAD
+[1.0.9]: https://github.com/forbish/contractor/compare/v1.0.8...v1.0.9
 [1.0.8]: https://github.com/forbish/contractor/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/forbish/contractor/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/forbish/contractor/compare/v1.0.5...v1.0.6
