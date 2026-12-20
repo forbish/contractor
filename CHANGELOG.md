@@ -4,7 +4,8 @@
 
 ## [1.0.10]
 
-<!-- vendored-release-source: 46d69018e3ecd5e5e13c8a5b0be5f6bb1d71deab -->
+<!-- vendored-release-source: 8fcc877b1fc09096bbf9a0e0069a4740053901fe -->
+- Include the changes through [8fcc877](https://github.com/forbish/contractor/compare/v1.0.9...8fcc877b1fc09096bbf9a0e0069a4740053901fe).
 
 - Include the changes through [46d6901](https://github.com/forbish/contractor/compare/v1.0.9...46d69018e3ecd5e5e13c8a5b0be5f6bb1d71deab).
 
