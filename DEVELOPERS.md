@@ -9,6 +9,10 @@
 | [`default.json`](default.json) and [`examples/`](examples/)         | Consumer-facing Renovate preset and self-hosted examples |
 | [`site/`](site/) and [`tools/build-pages.py`](tools/build-pages.py) | Wizard and user manual on GitHub Pages                   |
 
+## Release workflow dependencies
+
+Renovate opens separate PRs for action updates in `release.yml` and `release-automation.yml`. The shared repo-template operator verifies the old and new release versions, source provenance and protected CI before merging eligible minor and patch updates. Renovate shows automerge as disabled because the operator performs the merge. Major upgrades, ambiguous pins and workflow logic changes need review.
+
 ## Run checks locally
 
 Use Python 3.10 or newer with pytest, Node.js, and ShellCheck. Install the manifest dependencies before running the checks. Run the Python tests on a POSIX filesystem to exercise the executable-bit behavior.

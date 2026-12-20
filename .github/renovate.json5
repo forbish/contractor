@@ -10,6 +10,11 @@
   ],
   "addLabels": ["dependencies"],
   "platformAutomerge": false,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "minimumReleaseAge": "0 days",
+    "schedule": ["at any time"]
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -39,9 +44,15 @@
       "automerge": true
     },
     {
-      "description": "Review updates to privileged release workflows",
-      "matchFileNames": [".github/workflows/release.yml", ".github/workflows/release-automation.yml"],
+      "matchUpdateTypes": ["major"],
       "automerge": false
+    },
+    {
+      "description": "Leave release action pins to the shared verifier and workflow logic changes to reviewers",
+      "matchFileNames": [".github/workflows/release.yml", ".github/workflows/release-automation.yml"],
+      "automerge": false,
+      "platformAutomerge": false,
+      "groupName": null
     },
     {
       "matchManagers": ["github-actions"],
