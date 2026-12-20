@@ -42,6 +42,30 @@ def check(text, version):
         raise ValueError(f"expected one non-empty [{version}] section as the newest numbered entry")
 
 
+def release_notes(text, version):
+    headings = sections(text)
+    indexes = [i for i, heading in enumerate(headings) if heading[1] == version]
+    if len(indexes) != 1:
+        raise ValueError("Missing or ambiguous tagged version")
+    notes = section_body(text, headings, indexes[0])
+    notes = re.sub(r"(?m)^\[[^\]]+\]:[^\n]*$", "", notes).rstrip()
+    if not has_changes(notes):
+        raise ValueError("Empty managed notes")
+    return notes
+
+
+def drift(text, version, body, footer=""):
+    notes = release_notes(text, version)
+    if footer:
+        notes += "\n\n" + footer
+
+    def normalized(value):
+        return "\n".join(line.rstrip() for line in value.splitlines()).rstrip()
+
+    if normalized(notes) != normalized(body):
+        raise ValueError("Release body differs from tagged changelog and approved footer")
+
+
 def prepare(text, tag, previous_tag, repository, generated_notes=""):
     version = version_from_tag(tag)
     if not REPOSITORY.fullmatch(repository):
@@ -96,16 +120,23 @@ def prepare(text, tag, previous_tag, repository, generated_notes=""):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("prepare", "check"))
+    parser.add_argument("operation", choices=("prepare", "check", "drift"))
     parser.add_argument("--tag", required=True)
     parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
     parser.add_argument("--previous-tag")
     parser.add_argument("--repository")
     parser.add_argument("--generated-notes", type=Path)
+    parser.add_argument("--body", type=Path)
+    parser.add_argument("--footer", type=Path)
     args = parser.parse_args()
     try:
         text = args.changelog.read_text(encoding="utf-8")
-        if args.operation == "check":
+        if args.operation == "drift":
+            if not args.body:
+                raise ValueError("--body is required for drift")
+            drift(text, version_from_tag(args.tag), args.body.read_text(encoding="utf-8"),
+                  args.footer.read_text(encoding="utf-8") if args.footer else "")
+        elif args.operation == "check":
             check(text, version_from_tag(args.tag))
         else:
             if not args.repository:

@@ -51,12 +51,12 @@ def require_checks(repository, sha, names, app_id, wait_seconds=0):
     if type(app_id) is not int or app_id <= 0:
         raise ValueError("expected a positive App ID")
     deadline = time.monotonic() + wait_seconds
-    pending = list(names)
-    while pending:
+    query = urlencode({"app_id": app_id, "filter": "latest", "per_page": 100})
+    while True:
+        # Re-evaluate every required result, including reruns of earlier successes.
+        pages = gh_json("--paginate", "--slurp", f"repos/{repository}/commits/{sha}/check-runs?{query}")
         remaining = []
-        for name in pending:
-            query = urlencode({"check_name": name, "app_id": app_id, "filter": "latest", "per_page": 100})
-            pages = gh_json("--paginate", "--slurp", f"repos/{repository}/commits/{sha}/check-runs?{query}")
+        for name in names:
             found = [
                 check for page in pages for check in page["check_runs"]
                 if check["head_sha"] == sha and check["name"] == name and check["app"]["id"] == app_id
@@ -70,7 +70,6 @@ def require_checks(repository, sha, names, app_id, wait_seconds=0):
         seconds_left = deadline - time.monotonic()
         if seconds_left <= 0:
             raise ValueError(f"{', '.join(remaining)!r} from App {app_id} must succeed on {sha}")
-        pending = remaining
         time.sleep(min(10, seconds_left))
 
 
@@ -105,10 +104,7 @@ def main():
                 raise ValueError(f"checkout {checkout} differs from the tested SHA {args.sha}")
             require_checks(args.repository, args.sha, release_checks(args.checks), args.app_id, args.wait_seconds)
         if args.notes_file:
-            headings = contract["sections"](changelog)
-            index = next(index for index, heading in enumerate(headings) if heading[1] == version)
-            notes = contract["section_body"](changelog, headings, index)
-            notes = re.sub(r"(?m)^\[[^\]]+\]:[^\n]*$", "", notes).rstrip()
+            notes = contract["release_notes"](changelog, version)
             args.notes_file.write_text(notes + "\n", encoding="utf-8")
         print(f"Release gate passed for {args.tag}.")
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
