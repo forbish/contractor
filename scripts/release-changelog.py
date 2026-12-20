@@ -42,7 +42,7 @@ def check(text, version):
         raise ValueError(f"expected one non-empty [{version}] section as the newest numbered entry")
 
 
-def drift(text, version, body, footer=""):
+def release_notes(text, version):
     headings = sections(text)
     indexes = [i for i, heading in enumerate(headings) if heading[1] == version]
     if len(indexes) != 1:
@@ -51,6 +51,11 @@ def drift(text, version, body, footer=""):
     notes = re.sub(r"(?m)^\[[^\]]+\]:[^\n]*$", "", notes).rstrip()
     if not has_changes(notes):
         raise ValueError("Empty managed notes")
+    return notes
+
+
+def drift(text, version, body, footer=""):
+    notes = release_notes(text, version)
     if footer:
         notes += "\n\n" + footer
 
