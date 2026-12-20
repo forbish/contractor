@@ -73,7 +73,7 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha || 'refs/heads/main' }}
           persist-credentials: false
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: pr-bot
         with:
           client-id: ${{ vars.RELEASE_PR_APP_CLIENT_ID }}
@@ -100,7 +100,7 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: publisher
         with:
           client-id: ${{ vars.RELEASE_TAG_APP_CLIENT_ID }}

@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+## [1.0.10]
+
+<!-- vendored-release-source: 8fcc877b1fc09096bbf9a0e0069a4740053901fe -->
+- Include the changes through [8fcc877](https://github.com/forbish/contractor/compare/v1.0.9...8fcc877b1fc09096bbf9a0e0069a4740053901fe).
+
+- Include the changes through [46d6901](https://github.com/forbish/contractor/compare/v1.0.9...46d69018e3ecd5e5e13c8a5b0be5f6bb1d71deab).
+
+
+
+
+### 📦 Dependencies
+* Update softprops/action-gh-release digest to b8fc24e by @renovate[bot] in https://github.com/forbish/contractor/pull/30
+### Other Changes
+* Promote Contractor v1.0.9 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/32
+
+## [1.0.9]
+
+<!-- vendored-release-source: e7ad2fbf53128f8e8ad67cac41cd90c8f2e754f7 -->
+
+- Include the changes through [e7ad2fb](https://github.com/forbish/contractor/compare/v1.0.8...e7ad2fbf53128f8e8ad67cac41cd90c8f2e754f7).
+
+
+
+
+### 📦 Dependencies
+* Update actions/create-github-app-token action to v3.5.0 by @renovate[bot] in https://github.com/forbish/contractor/pull/25
+### Other Changes
+* Promote Contractor v1.0.8 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/29
+
+## [1.0.8]
+
+<!-- vendored-release-source: 4e9b1794ca7e3586300d9455790bea2083b3bd49 -->
+
+- Include the changes through [4e9b179](https://github.com/forbish/contractor/compare/v1.0.7...4e9b1794ca7e3586300d9455790bea2083b3bd49).
+
+
+
+
+### 📦 Dependencies
+* Update dependency js-yaml to v5.6.1 by @renovate[bot] in https://github.com/forbish/contractor/pull/27
+### Other Changes
+* Promote Contractor v1.0.7 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/24
+
 ## [1.0.7]
 
 <!-- vendored-release-source: 9caef33c2a8fb1f68c6b70855018254fe5646926 -->
@@ -80,7 +123,10 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.7...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.10...HEAD
+[1.0.10]: https://github.com/forbish/contractor/compare/v1.0.9...v1.0.10
+[1.0.9]: https://github.com/forbish/contractor/compare/v1.0.8...v1.0.9
+[1.0.8]: https://github.com/forbish/contractor/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/forbish/contractor/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/forbish/contractor/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/forbish/contractor/compare/v1.0.4...v1.0.5
