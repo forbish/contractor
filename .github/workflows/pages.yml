@@ -3,15 +3,22 @@ name: Setup wizard
 on:
   push:
     branches: [main]
-  pull_request:
-    paths:
+    paths: &wizard-inputs
       - site/**
       - docs/contractor.svg
       - examples/**
+      # The builder copies bundled dependencies and their licences into the site.
+      - package.json
+      - package-lock.json
+      - npm-shrinkwrap.json
+      - .npmrc
+      - .gitattributes
       - tools/build-pages.py
       - tools/sync-vendored.py
       - tests/test_setup_wizard.mjs
       - .github/workflows/pages.yml
+  pull_request:
+    paths: *wizard-inputs
   workflow_dispatch:
 
 permissions:
