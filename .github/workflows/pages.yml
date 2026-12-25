@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: &wizard-inputs
       - site/**
-      - docs/contractor.svg
+      - assets/contractor.svg
       - examples/**
       # The builder copies bundled dependencies and their licences into the site.
       - package.json

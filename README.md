@@ -1,4 +1,4 @@
-# <img src="docs/contractor.svg" width="36" height="36" align="absmiddle" alt=""> Contractor
+# <img src="assets/contractor.svg" width="36" height="36" align="absmiddle" alt=""> Contractor
 
 **Renovate tracks the versions. Contractor delivers the files.**
 
