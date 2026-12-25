@@ -55,6 +55,20 @@
       "groupName": null
     },
     {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "github-runner"
+      ],
+      "groupName": "GitHub runner images",
+      "groupSlug": "github-runner-images",
+      "commitMessageTopic": "GitHub runner images",
+      "automerge": false,
+      "platformAutomerge": false,
+      "rebaseWhen": "conflicted"
+    },
+    {
       "matchManagers": ["github-actions"],
       "matchFileNames": [
         ".github/workflows/release-changelog.yml",
