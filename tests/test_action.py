@@ -1,12 +1,12 @@
 """Exercise the composite Action shell against an isolated consumer and HTTP source."""
 
 import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 
 import pytest
@@ -35,19 +35,36 @@ def test_action_operations(tmp_path):
             self.wfile.write(payload)
 
     def run(operation, expected=0):
-        env = dict(os.environ, VENDORED_ACTION_PATH=str(root),
-                   VENDORED_CONSUMER_ROOT=str(consumer), CONTRACTOR_OPERATION=operation,
-                   PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
-                   PIP_NO_INDEX="1", NO_PROXY="127.0.0.1")
-        result = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env,
-                                capture_output=True, text=True, timeout=30)
+        env = dict(
+            os.environ,
+            VENDORED_ACTION_PATH=str(root),
+            VENDORED_CONSUMER_ROOT=str(consumer),
+            CONTRACTOR_OPERATION=operation,
+            PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
+            PIP_NO_INDEX="1",
+            NO_PROXY="127.0.0.1",
+        )
+        result = subprocess.run(
+            ["bash", "-c", script],
+            cwd=tmp_path,
+            check=False,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         assert result.returncode == expected, result.stderr
         return result.stdout
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Source) as server:
         url = f"http://127.0.0.1:{server.server_port}/file"
-        file = dict(target="tools/example", url=url, digest="sha256:" + hashlib.sha256(payload).hexdigest())
-        manifest.write_text(json.dumps(dict(vendors=[dict(id="example", fetch=dict(type="url-files"), files=[file])])))
+        file = {
+            "target": "tools/example",
+            "url": url,
+            "digest": "sha256:" + hashlib.sha256(payload).hexdigest(),
+        }
+        vendor = {"id": "example", "fetch": {"type": "url-files"}, "files": [file]}
+        manifest.write_text(json.dumps({"vendors": [vendor]}))
         worker = Thread(target=server.serve_forever)
         worker.start()
         try:

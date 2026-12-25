@@ -181,10 +181,17 @@
             <span>
               Hosted Renovate
               <small>
-                Renovate opens a pull request with the new pin. You run Contractor on that branch and commit
-                the updated files and checksums.
+                Renovate opens a pin PR. Add the files and checksums to that branch manually or with
+                a dedicated GitHub App.
               </small>
             </span>
+          </label>
+          <label id="completeBox" class="item" hidden>
+            <input type="checkbox" id="completePr" />
+            Complete pin PRs automatically with a GitHub App.
+            <small>Requires a repository writer and public GitHub sources.
+              <a href="guide.html#hosted-writer" target="_blank" rel="noopener">Setup and restrictions</a>
+            </small>
           </label>
           <label class="pick">
             <input type="radio" name="mode" value="self-hosted" />

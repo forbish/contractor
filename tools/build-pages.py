@@ -38,6 +38,12 @@ def main() -> None:
             "VENDORED_CLI_REF", cli_ref
         ),
     }
+    # Never offer a writer from a release that predates the hosted sub-action.
+    release = tuple(map(int, installer["VENDORED_RELEASE_TAG"].removeprefix("v").split(".")))
+    if release > (1, 0, 15) or (args.ref and cli_ref != bootstrap_ref):
+        templates["hostedWorkflow"] = (examples / "hosted-workflow.yml.in").read_text(
+            encoding="utf-8"
+        ).replace("CONTRACTOR_REF", cli_ref)
     site = root / "site"
     html = (site / "index.html").read_text(encoding="utf-8")
     styles = (site / "style.css").read_text(encoding="utf-8")

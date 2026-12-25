@@ -6,8 +6,15 @@
 | ------------------------------------------------------------------- | -------------------------------------------------------- |
 | [`tools/sync-vendored.py`](tools/sync-vendored.py)                  | Python CLI, manifest validation, sync and drift checks   |
 | [`schemas/contractor.schema.json`](schemas/contractor.schema.json)      | Published manifest schema                                |
-| [`default.json`](default.json) and [`examples/`](examples/)         | Consumer-facing Renovate preset and self-hosted examples |
+| [`default.json`](default.json) and [`examples/`](examples/)         | Renovate preset and workflow templates                  |
+| [`hosted/`](hosted/)                                              | Optional GitHub App writer for hosted Renovate PRs       |
 | [`site/`](site/) and [`tools/build-pages.py`](tools/build-pages.py) | Wizard and user manual on GitHub Pages                   |
+
+## Hosted PR completion
+
+The [workflow template](examples/hosted-workflow.yml.in) runs on the trusted base. Never check out the PR or run scripts from the consumer in this job. The writer reads Git blobs, verifies the old files and syncs selected pins in scratch space. It creates a direct child of the reviewed head. The explicit Git lease rejects a changed, deleted or rewound branch. The base check is separate from the push, so keep strict up-to-date checks on the protected default branch.
+
+Run `python3 -m pytest tests/test_hosted.py` on Linux for local Git transport tests. They simulate GitHub API responses. For live acceptance, use a protected test consumer with one public tracked dependency, a repository-scoped installation and no second writer. Check the original PR number, parent SHA, exact paths, digests, file modes and fresh CI on the second commit. Verify a Renovate rebase creates a fresh pin and a single replacement completion. Confirm there is no follow-up push from the writer itself.
 
 ## Release workflow dependencies
 

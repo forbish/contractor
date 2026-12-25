@@ -41,6 +41,18 @@ test('treats the plus in a branch name as literal in the Actions filter', () => 
   assert.deepEqual(pattern, ['release/stable\\+test']);
 });
 
+test('opts in to a separate hosted writer only on compatible releases and paths', () => {
+  const options = { ...input, mode: 'hosted', completePr: true };
+  const available = { ...templates, hostedWorkflow: 'name: Complete PR' };
+  const path = '.github/workflows/contractor-complete.yml';
+  assert.throws(() => generateFiles(options, templates), { field: 'mode' });
+  assert.equal(generateFiles(options, available)[path], available.hostedWorkflow);
+  assert.equal(generateFiles({ ...options, completePr: false }, available)[path], undefined);
+  assert.equal(generateFiles({ ...options, mode: 'self-hosted' }, available)[path], undefined);
+  assert.throws(() => generateFiles({ ...options, target: '.github/workflows/test.yml' }, available),
+    { field: 'target' });
+});
+
 test('selects hosted or self-hosted files and tracks the exact target', () => {
   const hosted = generateFiles({ ...input, mode: 'hosted' }, templates);
   assert.equal(hosted['.github/renovate.json5'], templates.hosted);

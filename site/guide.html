@@ -265,8 +265,8 @@ python3 tools/sync-vendored.py --check</code></pre>
           <code>"github&gt;forbish/contractor"</code>
           to the repository Renovate config’s
           <code>extends</code>
-          array. When Renovate opens a pin PR, check out its branch, run sync, and commit the refreshed files
-          and digests. Remove Contractor’s
+          array. When Renovate opens a pin PR, use the optional writer below or check out the PR
+          branch, run sync and commit the refreshed files and digests. Remove Contractor’s
           <code>postUpgradeTasks</code>
           rule if you are migrating from self-hosted Renovate. See
           <a
@@ -274,6 +274,49 @@ python3 tools/sync-vendored.py --check</code></pre>
           >
             Mend’s hosted command policy
           </a>.
+        </p>
+
+        <h3 id="hosted-writer">Complete a hosted PR automatically</h3>
+        <p>
+          Renovate updates the pin. The optional writer adds the files and SHA-256 values in
+          one more commit on the same PR. Keep drift checks and require CI on the new head.
+        </p>
+        <ol>
+          <li>
+            Start with a synced <code>.github/contractor.json5</code> on the default branch.
+            Track public GitHub release assets, tagged files or commit pins. Keep unrelated
+            dependencies out of the same Renovate group. Fixed URLs and entries with
+            <code>trackUpdates: false</code> stay under their existing owner.
+          </li>
+          <li>
+            Install a dedicated GitHub App on this repository only. Grant <strong>Contents read
+            and write</strong> and <strong>Pull requests read</strong>. Keep branch protection
+            in force. Store its client ID as the Actions variable <code>CONTRACTOR_APP_CLIENT_ID</code>
+            and its private key as the secret <code>CONTRACTOR_APP_PRIVATE_KEY</code>.
+            Only use this option where workflow authors can be trusted with the key.
+          </li>
+          <li>
+            Select Hosted Renovate and enable automatic completion in the wizard. The option
+            appears once the pinned release includes the writer. Review
+            <code>.github/workflows/contractor-complete.yml</code> before merging it.
+            Keep the Action pinned to a reviewed commit. Never check out PR code or execute
+            consumer scripts in this privileged workflow.
+          </li>
+        </ol>
+        <p>
+          The writer requires one verified Renovate commit on the current default branch tip,
+          a same-repository <code>renovate/</code> branch and only pin changes in the manifest.
+          It updates existing regular files outside <code>.github/</code> and preserves Git modes.
+          A legacy file without a checksum must first match its old upstream source.
+          Use manual or self-hosted sync for private sources, workflow files or branches
+          requiring signed commits. The completion commit is unsigned.
+        </p>
+        <p>
+          A second commit can prevent
+          <a href="https://docs.renovatebot.com/updating-rebasing/">automatic Renovate rebases</a>.
+          If the base changes, save any human edits before asking Renovate to rebase.
+          A fresh pin commit can trigger completion again. If access was revoked, restore it
+          only after review and rerun the failed job while the pin is still current.
         </p>
 
         <h3 id="self-hosted-renovate">Self-hosted Renovate</h3>

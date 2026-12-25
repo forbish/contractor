@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Optionally complete hosted Renovate pin PRs with a repository-scoped GitHub App.
 - Preview file and checksum changes with `--plan` or validate the manifest offline with `--validate`.
 - Use `--strict` to reject unexpected checksum changes during sync.
 - Choose `check`, `validate`, `plan` or `sync` in the Contractor File Sync Action. Existing workflows still run `check`.
