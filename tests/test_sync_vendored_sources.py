@@ -80,6 +80,84 @@ def url_vendor(target: str) -> dict:
     }
 
 
+def test_validate_is_offline_and_requires_no_files(tmp_path):
+    path = tmp_path / "contractor.json"
+    entry = url_vendor("nested/file")
+    write_json(path, {"vendors": [entry]})
+    def offline(_):
+        pytest.fail("validation must not download")
+    before = path.read_bytes()
+    assert main(["--validate"], repo_root=tmp_path, urlopen=offline) == 0
+    assert list(tmp_path.iterdir()) == [path] and path.read_bytes() == before
+    for field, value in [
+        ("url", "invalid"), ("url", "https://example.com:bad/file"), ("digest", "sha256:bad")
+    ]:
+        invalid = dict(entry["files"][0], **{field: value})
+        write_json(path, {"vendors": [url_vendor("other"), dict(entry, files=[invalid])]})
+        with pytest.raises(ValueError):
+            main(["--validate"], repo_root=tmp_path, urlopen=offline)
+
+
+@pytest.mark.parametrize("other", ["--bootstrap", "--wire", "--strict", "--plan", "--check"])
+def test_validate_rejects_combined_operations(other):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["--validate", other])
+
+
+def test_plan_and_strict_sync_are_safe_for_multiple_destinations(tmp_path, capsys):
+    entry = url_vendor("one.sh")
+    entry["files"].insert(0, dict(entry["files"][0], target="nested/two", executable=True,
+                                  digest="sha256:" + hashlib.sha256(b"changed").hexdigest()))
+    path = tmp_path / "contractor.json"
+    write_json(path, {"vendors": [entry]})
+    before = path.read_bytes()
+    calls = []
+    def download(url):
+        calls.append(url)
+        return FakeResponse(b"changed")
+    assert main(["--plan", "--id", "one.sh"], repo_root=tmp_path, urlopen=download) == 0
+    out = capsys.readouterr().out
+    assert "nested/two: create, make executable" in out and "strict sync blocked" in out
+    assert len(calls) == 1 and list(tmp_path.iterdir()) == [path]
+    with pytest.raises(SyncError, match="verify the new checksum"):
+        main(["--strict"], repo_root=tmp_path, urlopen=download)
+    assert path.read_bytes() == before and list(tmp_path.iterdir()) == [path]
+    assert main([], repo_root=tmp_path, urlopen=download) == 0
+    assert (tmp_path / "nested/two").read_bytes() == b"changed"
+    assert main(["--strict"], repo_root=tmp_path, urlopen=download) == 0
+
+
+def test_strict_sync_rejects_linked_manifest(tmp_path):
+    outside = tmp_path / "outside.json"
+    write_json(outside, {"vendors": [url_vendor("local")]})
+    root = tmp_path / "repo"
+    root.mkdir()
+    try:
+        (root / "contractor.json").symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    with pytest.raises(ValueError, match="symlink"):
+        main(["--strict"], repo_root=root)
+
+
+def test_strict_github_refresh_requires_new_pin(tmp_path):
+    entry = dict(id="scripts", datasource="github-tags", depName="example/scripts",
+                 versioning="semver", currentValue="v1.0.0",
+                 fetch=dict(type="github-tagged-files", repo="example/scripts"),
+                 files=[dict(source="a", target="local")])
+    path = tmp_path / "contractor.json"
+    write_json(path, {"vendors": [entry]})
+    def refresh(payload):
+        return main(["--strict"], repo_root=tmp_path, urlopen=lambda _: FakeResponse(payload))
+    assert refresh(b"one") == 0
+    with pytest.raises(SyncError):
+        refresh(b"two")
+    assert (tmp_path / "local").read_bytes() == b"one"
+    path.write_text(path.read_text().replace('"v1.0.0"', '"v1.0.1"'))
+    assert refresh(b"two") == 0
+    assert (tmp_path / "local").read_bytes() == b"two"
+
+
 @pytest.mark.parametrize("other", ["./out", "out/sub"])
 def test_sync_rejects_overlapping_targets_before_downloading(tmp_path, other):
     write_json(tmp_path / "contractor.json", {"vendors": [url_vendor("out"), url_vendor(other)]})

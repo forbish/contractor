@@ -57,6 +57,7 @@
         <a href="#sources">Sources</a>
         <a href="#locations">Manifest</a>
         <a href="#renovate">Updates</a>
+        <a href="#operations">Action operations</a>
         <a href="#drift">CI checks</a>
         <a href="#verify-release">Verify releases</a>
       </nav>
@@ -326,6 +327,39 @@ python3 tools/sync-vendored.py --check</code></pre>
           Edit the GitHub pin or select a direct URL, run sync, and review the resulting file and manifest
           changes. For a fixed URL, running sync fetches the current contents and refreshes the stored digest.
           Review the change before committing it.
+        </p>
+      </section>
+      <section aria-labelledby="operations">
+        <h2 id="operations">Choose a GitHub Action operation</h2>
+        <p>
+          Check out your repository first. Set <code>operation</code> on the Contractor step in the
+          generated workflow. Use a release commit that includes these operations. Omit the input for
+          the usual read-only <code>check</code>. The optional <code>root</code> input selects a
+          repository directory and defaults to <code>.</code>.
+        </p>
+        <pre><code>with:
+  operation: plan</code></pre>
+        <ul>
+          <li><code>validate</code> checks the manifest, selectors and destination paths without
+            requesting vendor files. The target files need not exist. Action setup still installs Python dependencies.</li>
+          <li><code>check</code> verifies the existing copies as described below.</li>
+          <li><code>plan</code> downloads each distinct URL per vendor to compare its hash with local
+            files and recorded checksums. It reports proposed writes and executable changes without applying them.</li>
+          <li><code>sync</code> writes the files and manifest in the workspace. Use it only with a trusted
+            manifest and review the diff before committing. It does not push changes.</li>
+        </ul>
+        <p>
+          The CLI equivalents are <code>--validate</code>, <code>--check</code>, <code>--plan</code>
+          and <code>--strict</code>. Add <code>--id example</code> to focus on one vendor.
+          Strict sync accepts a first GitHub download or a changed GitHub source URL.
+          If the bytes change at a fixed URL or at the same tag, the sync stops before publishing
+          that vendor. Earlier vendors may already have synced.
+        </p>
+        <p>
+          To accept a replacement, verify the new SHA-256 independently, update the file’s
+          <code>digest</code> in the manifest and repeat strict sync. A preview cannot guarantee
+          that the next download is identical. Running the CLI without flags retains its original
+          behaviour and refreshes checksums automatically.
         </p>
       </section>
       <section aria-labelledby="drift">

@@ -8,6 +8,7 @@ import http.client
 import json
 from io import StringIO
 import os
+import re
 import shutil
 import stat
 import sys
@@ -726,11 +727,66 @@ def _check_target(target: Path, item: SyncPlanItem, vendor_id: str, digest: str)
         )
 
 
+def validate_sources(vendor: Vendor) -> None:
+    if vendor.fetch.type == "github-ref-files" and not re.fullmatch(
+        r"[0-9a-fA-F]{40}", vendor.current_digest or ""
+    ):
+        raise ValueError(f"{vendor.id}: expected a full Git commit SHA")
+    if vendor.fetch.repo and not re.fullmatch(r"[\w.-]+/[\w.-]+", vendor.fetch.repo):
+        raise ValueError(f"{vendor.id}: expected owner/repository")
+    for item in plan_vendor_sync(vendor):
+        url = urllib.parse.urlsplit(item.url)
+        if (
+            url.scheme not in ("https", "http")
+            or not url.hostname
+            or url.port == 0
+            or any(char.isspace() for char in item.url)
+        ):
+            raise ValueError(f"{vendor.id}: expected an HTTP(S) URL for {item.target}")
+        if item.digest is not None and not re.fullmatch(r"sha256:[0-9a-f]{64}", item.digest):
+            raise ValueError(f"{vendor.id}: invalid SHA-256 for {item.target}")
+
+
+def needs_approval(item: SyncPlanItem, source: str | None, digest: str) -> bool:
+    # A new GitHub pin has a new source URL. Missing provenance proves no such change.
+    return (item.digest is not None and item.digest != digest
+            and (source is None or not item.digest_source or item.digest_source == source))
+
+
+def preview_vendor(repo_root: Path, vendor: Vendor, urlopen: UrlOpen) -> None:
+    revision = vendor.current_digest if vendor.fetch.type == "github-ref-files" else vendor.current_value
+    digests: dict[str, str] = {}
+    for item in plan_vendor_sync(vendor):
+        target = resolve_target(repo_root, item.target)
+        if item.url not in digests:
+            digests[item.url] = _fetch_digest(item.url, urlopen)
+        digest = digests[item.url]
+        source = item.url if vendor.fetch.type != "url-files" else None
+        changes = []
+        local = sha256_digest_path(target) if target.exists() else None
+        if local is None:
+            changes.append("create")
+        elif local != digest:
+            changes.append("replace")
+        if item.executable and (local is None or not is_executable(target)):
+            changes.append("make executable")
+        if item.digest != digest or (source and source != item.digest_source):
+            changes.append("update manifest")
+        if needs_approval(item, source, digest):
+            changes.append("strict sync blocked")
+        print(
+            f"{vendor.id} @ {revision or 'fixed URL'}: {item.target.as_posix()}: "
+            f"{', '.join(changes) or 'unchanged'} "
+            f"(local {local or 'missing'}, recorded {item.digest or 'none'}, upstream {digest})"
+        )
+
+
 def sync_vendor(
     repo_root: Path,
     vendor: Vendor,
     *,
     check: bool,
+    strict: bool = False,
     urlopen: UrlOpen = default_urlopen,
     manifest_path: Path | None = None,
     snapshot: ManifestSnapshot | None = None,
@@ -775,6 +831,11 @@ def sync_vendor(
                     downloads[item.url] = fetched_tmp, fetched_digest
             else:
                 fetched_digest = cached[1]
+            if strict and needs_approval(item, source, fetched_digest):
+                raise SyncError(
+                    f"{vendor.id}: verify the new checksum for {item.target.as_posix()} "
+                    f"before syncing (recorded {item.digest}, upstream {fetched_digest})"
+                )
             content_changed = not target.exists() or sha256_digest_path(target) != fetched_digest
             mode_changed = item.executable and not content_changed and not is_executable(target)
             if content_changed or mode_changed:
@@ -1007,7 +1068,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--manifest",
         help="Path to the manifest file (default for new projects: .github/contractor.json5).",
     )
-    parser.add_argument(
+    operations = parser.add_mutually_exclusive_group()
+    operations.add_argument(
         "--bootstrap",
         metavar="DIR",
         nargs="?",
@@ -1017,7 +1079,7 @@ def build_parser() -> argparse.ArgumentParser:
             "sync workflow into DIR (default: current directory), then exit."
         ),
     )
-    parser.add_argument(
+    operations.add_argument(
         "--wire",
         metavar="DIR",
         nargs="?",
@@ -1028,7 +1090,7 @@ def build_parser() -> argparse.ArgumentParser:
             "edited in place; richer formats print guidance instead."
         ),
     )
-    parser.add_argument(
+    operations.add_argument(
         "--check",
         action="store_true",
         help=(
@@ -1037,6 +1099,12 @@ def build_parser() -> argparse.ArgumentParser:
             "pins. Verifies legacy or changed GitHub pins upstream."
         ),
     )
+    operations.add_argument("--validate", action="store_true",
+                            help="Validate the manifest and targets without fetching or writing.")
+    operations.add_argument("--plan", action="store_true",
+                            help="Fetch upstream hashes and preview file changes without writing.")
+    operations.add_argument("--strict", action="store_true",
+                            help="Sync but reject a changed recorded checksum without a new GitHub source.")
     return parser
 
 
@@ -1079,9 +1147,11 @@ def main(
     manifest_path = (
         Path(args.manifest).resolve() if args.manifest else default_manifest(repo_root)
     )
+    if not args.manifest and (args.strict or args.plan or args.validate):
+        resolve_target(repo_root, manifest_path.relative_to(repo_root))
     manifest_path = manifest_path.resolve()
     with ExitStack() as locks:
-        if not args.check:
+        if not (args.check or args.plan or args.validate):
             lock = manifest_path.with_name(manifest_path.name + ".sync-lock")
             try:
                 lock.mkdir()
@@ -1095,12 +1165,23 @@ def main(
         manifest = load_manifest(manifest_path, text=text)
         validate_targets(repo_root, manifest_path, manifest)
         selected = manifest.select(args.vendor_ids, args.fetch_types)
+        if args.validate or args.plan or args.strict:
+            for vendor in selected:
+                validate_sources(vendor)
+            if args.validate:
+                print(f"Valid manifest: {len(selected)} vendors")
+                return 0
+            if args.plan:
+                for vendor in selected:
+                    preview_vendor(repo_root, vendor, urlopen)
+                return 0
         snapshot = None if args.check else ManifestSnapshot(manifest_path, text)
         for vendor in selected:
             updated = sync_vendor(
                 repo_root,
                 vendor,
                 check=args.check,
+                strict=args.strict,
                 urlopen=urlopen,
                 manifest_path=manifest_path,
                 snapshot=snapshot,

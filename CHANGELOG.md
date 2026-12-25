@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Preview file and checksum changes with `--plan` or validate the manifest offline with `--validate`.
+- Use `--strict` to reject unexpected checksum changes during sync.
+- Choose `check`, `validate`, `plan` or `sync` in the Contractor File Sync Action. Existing workflows still run `check`.
+
 ## [1.0.14]
 
 <!-- vendored-release-source: 7b69f40f69bf0237d7d005a0aef58b364dc21432 -->

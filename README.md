@@ -27,6 +27,20 @@ Contractor is a Renovate extension for keeping files from third-party vendors up
 
 The manifest is your contract. It records where each file comes from, where it belongs and what version or checksum to expect. Keep one per repository, usually at `.github/contractor.json5`. [See an example](https://forbish.github.io/contractor/guide.html#manual-setup) · [Manifest schema](schemas/contractor.schema.json)
 
+## GitHub Action
+
+After checkout, choose an operation with the [Contractor File Sync Action](action.yml).
+The default is `check`. Only `sync` writes to the working tree. It never commits, pushes or opens a PR.
+
+| Operation | What it does |
+| --- | --- |
+| `validate` | Check manifest settings and target paths before downloading any files. |
+| `check` | Detect missing or modified files and missing executable bits. |
+| `plan` | Download upstream content and show proposed changes, including SHA-256 values, without writing files. |
+| `sync` | Apply changes to a trusted checkout. Reject changed checksums unless the GitHub source changed. |
+
+[Choose an operation and review checksum changes](https://forbish.github.io/contractor/guide.html#operations)
+
 ## How updates flow
 
 With [self-hosted Renovate](https://forbish.github.io/contractor/guide.html#self-hosted-renovate), your runner calls Contractor so the new pin, checksum and file arrive in one pull request. With [hosted Renovate](https://forbish.github.io/contractor/guide.html#hosted-renovate), Renovate opens the pin PR and you run sync on its branch to add the file and checksum.

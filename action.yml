@@ -1,6 +1,12 @@
-name: Contractor drift check
-description: Check that the files in a Contractor manifest match their pinned upstream content.
+name: Contractor File Sync
+description: Validate, preview, check or sync third-party files managed by Contractor and Renovate.
+branding:
+  icon: package
+  color: blue
 inputs:
+  operation:
+    description: "Choose check (default), validate, plan or sync. Only sync writes files."
+    default: check
   root:
     description: Consumer repository directory containing the Contractor manifest
     default: .
@@ -10,11 +16,20 @@ runs:
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
       with:
         python-version: "3.12"
-    - name: Check vendored files
+    - name: Run Contractor
       shell: bash
       env:
+        CONTRACTOR_OPERATION: ${{ inputs.operation }}
         VENDORED_ACTION_PATH: ${{ github.action_path }}
         VENDORED_CONSUMER_ROOT: ${{ inputs.root }}
       run: |
+        set -euo pipefail
+        case "$CONTRACTOR_OPERATION" in
+          check) flag=--check ;;
+          validate) flag=--validate ;;
+          plan) flag=--plan ;;
+          sync) flag=--strict ;;
+          *) echo "Expected check, validate, plan or sync" >&2; exit 2 ;;
+        esac
         python3 -m pip install -r "$VENDORED_ACTION_PATH/requirements.txt"
-        python3 "$VENDORED_ACTION_PATH/tools/sync-vendored.py" --root "$VENDORED_CONSUMER_ROOT" --check
+        python3 "$VENDORED_ACTION_PATH/tools/sync-vendored.py" --root="$VENDORED_CONSUMER_ROOT" "$flag"
