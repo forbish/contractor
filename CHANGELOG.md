@@ -6,6 +6,19 @@
 - Use `--strict` to reject unexpected checksum changes during sync.
 - Choose `check`, `validate`, `plan` or `sync` in the Contractor File Sync Action. Existing workflows still run `check`.
 
+## [1.0.15]
+
+<!-- vendored-release-source: bdd6ea6604936f45d0fff1df130294671d178ae0 -->
+
+- Include the changes through [bdd6ea6](https://github.com/forbish/contractor/compare/v1.0.14...bdd6ea6604936f45d0fff1df130294671d178ae0).
+
+
+
+
+### Other Changes
+* Promote Contractor v1.0.14 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/47
+* Standardise Renovate security updates by @forbish in https://github.com/forbish/contractor/pull/48
+
 ## [1.0.14]
 
 <!-- vendored-release-source: 7b69f40f69bf0237d7d005a0aef58b364dc21432 -->
@@ -180,7 +193,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.14...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.15...HEAD
+[1.0.15]: https://github.com/forbish/contractor/compare/v1.0.14...v1.0.15
 [1.0.14]: https://github.com/forbish/contractor/compare/v1.0.13...v1.0.14
 [1.0.13]: https://github.com/forbish/contractor/compare/v1.0.12...v1.0.13
 [1.0.12]: https://github.com/forbish/contractor/compare/v1.0.11...v1.0.12

@@ -1,4 +1,11 @@
 {
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": false,
+    "schedule": [
+      "before 4am on monday"
+    ]
+  },
   // Renovate config for THIS repository (distinct from the consumer-facing
   // preset in /default.json). Keeps workflow dependencies current and
   // pins GitHub Actions to commit SHAs. The $schema is the locally vendored copy
