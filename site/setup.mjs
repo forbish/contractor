@@ -1,6 +1,7 @@
 import JSON5 from 'json5';
 import { load, JSON_SCHEMA } from 'js-yaml';
 
+const hostedPath = '.github/workflows/contractor-complete.yml';
 const driftPath = '.github/workflows/vendored-sync.yml';
 const renovatePath = '.github/renovate.json5';
 const runnerPath = '.github/renovate-runner.json';
@@ -10,7 +11,7 @@ const reservedTargets = [
   'contractor.yml', 'vendored.json', '.contractorrc',
   ...['json', 'jsonc', 'json5'].flatMap(ext =>
     ['contractor', '.github/contractor', '.gitlab/contractor', '.contractorrc'].map(base => base + '.' + ext)),
-  'tools/sync-vendored.py', driftPath, renovatePath, runnerPath, renovateWorkflowPath,
+  'tools/sync-vendored.py', driftPath, hostedPath, renovatePath, runnerPath, renovateWorkflowPath,
 ];
 
 function relativePath(path) {
@@ -302,6 +303,15 @@ export function generateFiles(settings, templates, manifest = addFile({ vendors:
   if (targets.length === 0) return files;
   if (mode === 'hosted') {
     files[renovatePath] = templates.hosted;
+    if (settings.completePr) {
+      if (!templates.hostedWorkflow || manifestPath !== '.github/contractor.json5') {
+        reject('mode', 'Choose a Contractor release with hosted PR support and the default manifest.');
+      }
+      if (targets.some(path => /^\.github\//i.test(path))) {
+        reject('target', 'Hosted completion cannot update .github files. Use a dedicated workflow or self-hosted Renovate.');
+      }
+      files[hostedPath] = templates.hostedWorkflow;
+    }
   } else if (mode === 'self-hosted') {
     const config = structuredClone(templates.selfHosted);
     const rule = config.packageRules.find(rule => rule.postUpgradeTasks);

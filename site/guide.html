@@ -57,6 +57,7 @@
         <a href="#sources">Sources</a>
         <a href="#locations">Manifest</a>
         <a href="#renovate">Updates</a>
+        <a href="#operations">Action operations</a>
         <a href="#drift">CI checks</a>
         <a href="#verify-release">Verify releases</a>
       </nav>
@@ -264,8 +265,8 @@ python3 tools/sync-vendored.py --check</code></pre>
           <code>"github&gt;forbish/contractor"</code>
           to the repository Renovate config’s
           <code>extends</code>
-          array. When Renovate opens a pin PR, check out its branch, run sync, and commit the refreshed files
-          and digests. Remove Contractor’s
+          array. When Renovate opens a pin PR, use the optional writer below or check out the PR
+          branch, run sync and commit the refreshed files and digests. Remove Contractor’s
           <code>postUpgradeTasks</code>
           rule if you are migrating from self-hosted Renovate. See
           <a
@@ -273,6 +274,49 @@ python3 tools/sync-vendored.py --check</code></pre>
           >
             Mend’s hosted command policy
           </a>.
+        </p>
+
+        <h3 id="hosted-writer">Complete a hosted PR automatically</h3>
+        <p>
+          Renovate updates the pin. The optional writer adds the files and SHA-256 values in
+          one more commit on the same PR. Keep drift checks and require CI on the new head.
+        </p>
+        <ol>
+          <li>
+            Start with a synced <code>.github/contractor.json5</code> on the default branch.
+            Track public GitHub release assets, tagged files or commit pins. Keep unrelated
+            dependencies out of the same Renovate group. Fixed URLs and entries with
+            <code>trackUpdates: false</code> stay under their existing owner.
+          </li>
+          <li>
+            Install a dedicated GitHub App on this repository only. Grant <strong>Contents read
+            and write</strong> and <strong>Pull requests read</strong>. Keep branch protection
+            in force. Store its client ID as the Actions variable <code>CONTRACTOR_APP_CLIENT_ID</code>
+            and its private key as the secret <code>CONTRACTOR_APP_PRIVATE_KEY</code>.
+            Only use this option where workflow authors can be trusted with the key.
+          </li>
+          <li>
+            Select Hosted Renovate and enable automatic completion in the wizard. The option
+            appears once the pinned release includes the writer. Review
+            <code>.github/workflows/contractor-complete.yml</code> before merging it.
+            Keep the Action pinned to a reviewed commit. Never check out PR code or execute
+            consumer scripts in this privileged workflow.
+          </li>
+        </ol>
+        <p>
+          The writer requires one verified Renovate commit on the current default branch tip,
+          a same-repository <code>renovate/</code> branch and only pin changes in the manifest.
+          It updates existing regular files outside <code>.github/</code> and preserves Git modes.
+          A legacy file without a checksum must first match its old upstream source.
+          Use manual or self-hosted sync for private sources, workflow files or branches
+          requiring signed commits. The completion commit is unsigned.
+        </p>
+        <p>
+          A second commit can prevent
+          <a href="https://docs.renovatebot.com/updating-rebasing/">automatic Renovate rebases</a>.
+          If the base changes, save any human edits before asking Renovate to rebase.
+          A fresh pin commit can trigger completion again. If access was revoked, restore it
+          only after review and rerun the failed job while the pin is still current.
         </p>
 
         <h3 id="self-hosted-renovate">Self-hosted Renovate</h3>
@@ -326,6 +370,39 @@ python3 tools/sync-vendored.py --check</code></pre>
           Edit the GitHub pin or select a direct URL, run sync, and review the resulting file and manifest
           changes. For a fixed URL, running sync fetches the current contents and refreshes the stored digest.
           Review the change before committing it.
+        </p>
+      </section>
+      <section aria-labelledby="operations">
+        <h2 id="operations">Choose a GitHub Action operation</h2>
+        <p>
+          Check out your repository first. Set <code>operation</code> on the Contractor step in the
+          generated workflow. Use a release commit that includes these operations. Omit the input for
+          the usual read-only <code>check</code>. The optional <code>root</code> input selects a
+          repository directory and defaults to <code>.</code>.
+        </p>
+        <pre><code>with:
+  operation: plan</code></pre>
+        <ul>
+          <li><code>validate</code> checks the manifest, selectors and destination paths without
+            requesting vendor files. The target files need not exist. Action setup still installs Python dependencies.</li>
+          <li><code>check</code> verifies the existing copies as described below.</li>
+          <li><code>plan</code> downloads each distinct URL per vendor to compare its hash with local
+            files and recorded checksums. It reports proposed writes and executable changes without applying them.</li>
+          <li><code>sync</code> writes the files and manifest in the workspace. Use it only with a trusted
+            manifest and review the diff before committing. It does not push changes.</li>
+        </ul>
+        <p>
+          The CLI equivalents are <code>--validate</code>, <code>--check</code>, <code>--plan</code>
+          and <code>--strict</code>. Add <code>--id example</code> to focus on one vendor.
+          Strict sync accepts a first GitHub download or a changed GitHub source URL.
+          If the bytes change at a fixed URL or at the same tag, the sync stops before publishing
+          that vendor. Earlier vendors may already have synced.
+        </p>
+        <p>
+          To accept a replacement, verify the new SHA-256 independently, update the file’s
+          <code>digest</code> in the manifest and repeat strict sync. A preview cannot guarantee
+          that the next download is identical. Running the CLI without flags retains its original
+          behaviour and refreshes checksums automatically.
         </p>
       </section>
       <section aria-labelledby="drift">

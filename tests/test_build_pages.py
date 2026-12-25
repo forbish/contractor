@@ -49,6 +49,12 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert release_tag is not None and release_ref is not None
     assert action_pin[1] == (published_ref or release_ref[1])
     assert config["cliTag"] == release_tag[1]
+    if published_ref or tuple(map(int, release_tag[1][1:].split("."))) > (1, 0, 15):
+        assert f"forbish/contractor/hosted@{action_pin[1]}" in config["hostedWorkflow"]
+        assert "CONTRACTOR_REF" not in config["hostedWorkflow"]
+    else:
+        assert "hostedWorkflow" not in config
+    assert 'id="hosted-writer"' in guide
     legacy = release_tag[1] == "v1.0.0" and published_ref is None
     assert config["manifestPath"] == ("contractor.yml" if legacy else ".github/contractor.json5")
     assert "tools/sync-vendored.py" not in config["drift"]

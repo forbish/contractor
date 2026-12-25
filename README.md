@@ -27,9 +27,26 @@ Contractor is a Renovate extension for keeping files from third-party vendors up
 
 The manifest is your contract. It records where each file comes from, where it belongs and what version or checksum to expect. Keep one per repository, usually at `.github/contractor.json5`. [See an example](https://forbish.github.io/contractor/guide.html#manual-setup) · [Manifest schema](schemas/contractor.schema.json)
 
+## GitHub Action
+
+After checkout, choose an operation with the [Contractor File Sync Action](action.yml).
+The default is `check`. Only `sync` writes to the working tree. It never commits, pushes or opens a PR.
+
+| Operation | What it does |
+| --- | --- |
+| `validate` | Check manifest settings and target paths before downloading any files. |
+| `check` | Detect missing or modified files and missing executable bits. |
+| `plan` | Download upstream content and show proposed changes, including SHA-256 values, without writing files. |
+| `sync` | Apply changes to a trusted checkout. Reject changed checksums unless the GitHub source changed. |
+
+[Choose an operation and review checksum changes](https://forbish.github.io/contractor/guide.html#operations)
+
 ## How updates flow
 
-With [self-hosted Renovate](https://forbish.github.io/contractor/guide.html#self-hosted-renovate), your runner calls Contractor so the new pin, checksum and file arrive in one pull request. With [hosted Renovate](https://forbish.github.io/contractor/guide.html#hosted-renovate), Renovate opens the pin PR and you run sync on its branch to add the file and checksum.
+Review the pin, files and checksums in one pull request.
+
+- **Hosted Renovate** opens the pin PR. The optional [completion workflow](examples/hosted-workflow.yml.in) adds the files and checksums in a second commit. It needs a dedicated GitHub App and a release that includes [the hosted Action](hosted/action.yml). You can also sync the PR branch yourself.
+- **[Self-hosted Renovate](https://forbish.github.io/contractor/guide.html#self-hosted-renovate)** runs Contractor before opening the PR.
 
 The [CI check](https://forbish.github.io/contractor/guide.html#drift) catches missing or modified copies. For fixed URLs it checks the committed file against its recorded SHA-256. Run [sync](https://forbish.github.io/contractor/guide.html#manual-sync) to fetch fresh contents.
 
@@ -39,7 +56,7 @@ The [CI check](https://forbish.github.io/contractor/guide.html#drift) catches mi
 ```mermaid
 flowchart TB
     accTitle: How Contractor tracks and syncs upstream files
-    accDescr: Renovate updates pins for GitHub sources. A maintainer syncs a hosted Renovate PR, or the self-hosted runner syncs before opening it. A fixed URL is refreshed explicitly. Contractor records checksums and checks the committed copies for drift.
+    accDescr: Renovate updates pins for GitHub sources. Contractor completes a hosted Renovate PR, or the self-hosted runner syncs before opening it. A fixed URL is refreshed explicitly. Contractor records checksums and checks the committed copies for drift.
 
     subgraph Sources["Sources in the Contractor manifest"]
         direction LR
@@ -64,7 +81,7 @@ flowchart TB
     Asset --> Pin
     Tag --> Pin
     Ref --> Pin
-    Hosted -->|Maintainer syncs the PR branch| Sync
+    Hosted -->|Complete the same PR| Sync
     Runner --> Sync
     URL -.->|Explicit refresh| Sync
 ```

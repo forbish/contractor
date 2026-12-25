@@ -215,14 +215,18 @@ function explain() {
   el('help').hash = section;
   el('issue').textContent = '';
   el('cliBox').hidden = mode() !== 'self-hosted';
+  el('completeBox').hidden = mode() !== 'hosted' || !templates.hostedWorkflow;
   el('needs').textContent = {
-    hosted:
-      'Install the Mend Renovate app for this repository and merge the generated preset into your config.',
+    hosted: 'Install Mend Renovate and merge the preset into your config. ' +
+      (el('completePr').checked
+        ? 'Install the dedicated writer App and configure CONTRACTOR_APP_CLIENT_ID and CONTRACTOR_APP_PRIVATE_KEY before enabling the completion workflow.'
+        : 'Run sync on each pin PR and commit the refreshed files and checksums.'),
     'self-hosted':
       'Use one Renovate runner. The generated workflow supplies the CLI. Set RENOVATE_TOKEN as an Actions secret before running it.',
     manual: 'No Renovate configuration is needed. Run sync when you want to refresh a file.',
   }[mode()];
 }
+el('completePr').onchange = explain;
 radios.forEach((r) => (r.onchange = explain));
 el('next').onclick = () => {
   if (confirmDiscard()) {
@@ -246,7 +250,7 @@ function copyText(btn, value) {
 el('generate').onclick = () => {
   try {
     const files = generateFiles(
-      { branch: el('branch').value.trim(), mode: mode(), commitCli: el('cli').checked },
+      { branch: el('branch').value.trim(), mode: mode(), commitCli: el('cli').checked, completePr: el('completePr').checked },
       templates,
       manifest,
     );

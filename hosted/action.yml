@@ -1,0 +1,21 @@
+name: Complete a Contractor pin PR
+description: Add checked files and checksums to a hosted Renovate branch
+inputs:
+  token:
+    description: Repository-scoped GitHub App installation token
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: "3.12"
+    - shell: bash
+      env:
+        ACTION_DIR: ${{ github.action_path }}
+      run: python3 -I -m pip install -r "$ACTION_DIR/../requirements.txt"
+    - shell: bash
+      env:
+        ACTION_DIR: ${{ github.action_path }}
+        CONTRACTOR_APP_TOKEN: ${{ inputs.token }}
+      run: python3 -I "$ACTION_DIR/complete.py"
