@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [1.0.14]
+
+<!-- vendored-release-source: 7b69f40f69bf0237d7d005a0aef58b364dc21432 -->
+
+- Include the changes through [7b69f40](https://github.com/forbish/contractor/compare/v1.0.13...7b69f40f69bf0237d7d005a0aef58b364dc21432).
+
+
+
+
+### 📦 Dependencies
+* Update softprops/action-gh-release digest to 4b16ca3 by @renovate[bot] in https://github.com/forbish/contractor/pull/45
+### Other Changes
+* Promote Contractor v1.0.13 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/44
+
 ## [1.0.13]
 
 <!-- vendored-release-source: 8f64b50eccb70c9d05e851ea68019e17ecda101c -->
@@ -162,7 +176,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.13...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.14...HEAD
+[1.0.14]: https://github.com/forbish/contractor/compare/v1.0.13...v1.0.14
 [1.0.13]: https://github.com/forbish/contractor/compare/v1.0.12...v1.0.13
 [1.0.12]: https://github.com/forbish/contractor/compare/v1.0.11...v1.0.12
 [1.0.11]: https://github.com/forbish/contractor/compare/v1.0.10...v1.0.11
