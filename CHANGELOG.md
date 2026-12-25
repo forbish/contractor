@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.16]
+
+<!-- vendored-release-source: 5715f7b41b30e5606ae2a6d339d2c921621e145d -->
+
 - Optionally complete hosted Renovate pin PRs with a repository-scoped GitHub App.
 - Preview file and checksum changes with `--plan` or validate the manifest offline with `--validate`.
 - Use `--strict` to reject unexpected checksum changes during sync.
@@ -194,7 +198,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.15...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.16...HEAD
+[1.0.16]: https://github.com/forbish/contractor/compare/v1.0.15...v1.0.16
 [1.0.15]: https://github.com/forbish/contractor/compare/v1.0.14...v1.0.15
 [1.0.14]: https://github.com/forbish/contractor/compare/v1.0.13...v1.0.14
 [1.0.13]: https://github.com/forbish/contractor/compare/v1.0.12...v1.0.13
