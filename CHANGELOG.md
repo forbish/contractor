@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.20]
+
+<!-- vendored-release-source: cab5431061a3a9da3cf90dee80018e468549bca0 -->
+
 - Select exact regular files from ZIP, tar and tar.gz downloads with `archiveMember`. Review archive and member SHA-256 values separately in plans, strict sync and hosted Renovate completion. Upgrade the CLI and Actions together before using archive entries.
 
 ## [1.0.19]
@@ -239,7 +243,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.19...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.20...HEAD
+[1.0.20]: https://github.com/forbish/contractor/compare/v1.0.19...v1.0.20
 [1.0.19]: https://github.com/forbish/contractor/compare/v1.0.18...v1.0.19
 [1.0.18]: https://github.com/forbish/contractor/compare/v1.0.17...v1.0.18
 [1.0.17]: https://github.com/forbish/contractor/compare/v1.0.16...v1.0.17
