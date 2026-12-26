@@ -42,8 +42,17 @@ function tagVersioning(tag) {
     (!/^[a-f\d]{7,40}$/.test(tag) || /^\d+$/.test(tag)) ? 'loose' : null;
 }
 
-function vendorEntry({ sourceType, repository, tag, source, target, asset, url, digest, ref, commit, executable }) {
+function validMember(path) {
+  return typeof path === 'string' && !/[\\:*?\[\]\u0000-\u001f]/.test(path) &&
+    path.split('/').every(part => part && part !== '.' && part !== '..');
+}
+
+function vendorEntry({ sourceType, repository, tag, source, target, asset, url, digest, ref, commit, executable, archiveMember }) {
   const file = { target };
+  if (archiveMember) {
+    if (!validMember(archiveMember)) reject('archiveMember', 'Enter one exact relative path inside the archive.');
+    file.archiveMember = archiveMember;
+  }
   if (executable) file.executable = true;
   if (sourceType === 'url-files') {
     let parsed;
@@ -59,7 +68,7 @@ function vendorEntry({ sourceType, repository, tag, source, target, asset, url, 
       reject('digest', 'Enter the 64-character SHA-256 checksum.');
     }
     file.url = parsed.href;
-    file.digest = 'sha256:' + digest.toLowerCase().replace(/^sha256:/, '');
+    file[archiveMember ? 'archiveDigest' : 'digest'] = 'sha256:' + digest.toLowerCase().replace(/^sha256:/, '');
     return { id: target, fetch: { type: sourceType }, files: [file] };
   }
 
@@ -187,6 +196,10 @@ function validateImportedVendor(vendor) {
           return key === path || key.startsWith(path + '/') || path.startsWith(key + '/');
         })) invalid('a relative destination outside the setup files is required.');
     if (file.executable !== undefined && typeof file.executable !== 'boolean') invalid('executable must be a boolean.');
+    if (file.archiveMember !== undefined && !validMember(file.archiveMember)) invalid('invalid archiveMember.');
+    if (file.archiveDigest !== undefined && (!file.archiveMember || !/^sha256:[a-f\d]{64}$/.test(file.archiveDigest))) {
+      invalid('archiveDigest needs an archive member and a SHA-256 digest.');
+    }
     if (file.digest !== undefined && !/^sha256:[a-f\d]{64}$/.test(file.digest)) invalid('invalid SHA-256 digest.');
     if (file.checksumUrl !== undefined) {
       let checksum;
@@ -206,7 +219,8 @@ function validateImportedVendor(vendor) {
     if (type === 'url-files') {
       let url;
       try { url = new URL(file.url); } catch { invalid('a download URL is required.'); }
-      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || !file.digest) {
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+          !(file.archiveMember ? file.archiveDigest : file.digest)) {
         invalid('an HTTP(S) download URL without credentials and a SHA-256 digest are required.');
       }
     }
@@ -295,6 +309,9 @@ export function withCliCopy(manifest, settings, cliTag) {
 }
 
 export function generateFiles(settings, templates, manifest = addFile({ vendors: [] }, settings)) {
+  if (!templates.archiveSupport && manifest.vendors.some(v => v.files.some(f => f.archiveMember))) {
+    reject('archiveMember', 'Choose a Contractor release that supports archive members.');
+  }
   const { branch, mode } = settings;
   if (!gitRef(branch)) {
     reject('branch', 'Enter the default Git branch, such as main or release/stable.');

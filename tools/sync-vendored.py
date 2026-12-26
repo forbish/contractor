@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
 import http.client
 import json
@@ -13,11 +14,14 @@ import re
 import shutil
 import stat
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
+import zlib
 from collections import Counter
 from collections.abc import Callable
 from contextlib import ExitStack, nullcontext
@@ -32,6 +36,10 @@ LEGACY_MANIFEST_PATH = Path("vendored.json")
 EXECUTABLE_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
 DEFAULT_REF_TEMPLATE = "{{version}}"
 DEFAULT_CHECK_BYTES = 25 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+MAX_TAR_BYTES = 128 * 1024 * 1024
+MAX_MEMBER_BYTES = 32 * 1024 * 1024
+MAX_ARCHIVE_ENTRIES = 10000
 MAX_FETCH_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = 1.0
 
@@ -138,6 +146,8 @@ class VendorFile:
     executable: bool = False
     max_check_bytes: int = DEFAULT_CHECK_BYTES
     checksum_url: str | None = None
+    archive_member: str | None = None
+    archive_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -172,6 +182,13 @@ class SyncPlanItem:
     executable: bool = False
     digest: str | None = None
     digest_source: str | None = None
+    archive_member: str | None = None
+
+    @property
+    def provenance(self) -> str:
+        if self.archive_member:
+            return self.url + "#member=" + urllib.parse.quote(self.archive_member)
+        return self.url
 
 
 @dataclass(frozen=True)
@@ -336,6 +353,17 @@ def parse_vendor_files(
             raise ValueError("maxCheckBytes applies only to fixed URLs")
         if type(limit) is not int or limit < 1:
             raise ValueError("maxCheckBytes must be a positive integer")
+        member = None
+        if "archiveMember" in file_object:
+            member = require_string(file_object["archiveMember"], "archiveMember")
+            if (re.search(r"[\\:*?\[\]\x00-\x1f]", member)
+                    or any(part in ("", ".", "..") for part in member.split("/"))):
+                raise ValueError("archiveMember must be an exact relative POSIX file path")
+        archive_digest = None
+        if "archiveDigest" in file_object or (member and fetch.type == "url-files"):
+            archive_digest = require_string(file_object.get("archiveDigest"), "archiveDigest")
+            if not member or not re.fullmatch(r"sha256:[0-9a-f]{64}", archive_digest):
+                raise ValueError("archiveDigest requires archiveMember and a SHA-256 digest")
         file_url: str | None = None
         file_digest: str | None = None
         if fetch.type == "url-files":
@@ -343,7 +371,7 @@ def parse_vendor_files(
                 file_object.get("url"),
                 f"vendors[{index}].files[{file_index}].url",
             )
-            file_digest = require_string(
+            file_digest = (optional_string if member else require_string)(
                 file_object.get("digest"),
                 f"vendors[{index}].files[{file_index}].digest",
             )
@@ -366,6 +394,8 @@ def parse_vendor_files(
                 executable=executable,
                 max_check_bytes=limit,
                 checksum_url=checksum,
+                archive_member=member,
+                archive_digest=archive_digest,
             )
         )
     return tuple(files)
@@ -517,7 +547,7 @@ def plan_vendor_sync(vendor: Vendor) -> list[SyncPlanItem]:
         raise ValueError(f"unsupported fetch type: {vendor.fetch.type}")
 
     return [
-        SyncPlanItem(url, file.target, file.executable, file.digest, file.digest_source)
+        SyncPlanItem(url, file.target, file.executable, file.digest, file.digest_source, file.archive_member)
         for url, file in zip(urls, vendor.files, strict=True)
     ]
 
@@ -674,7 +704,7 @@ def update_json_model(model, payload) -> str:
 
     for vendor, entry in zip(field(model.value, "vendors").values, payload["vendors"], strict=True):
         for obj, item in zip(field(vendor, "files").values, entry["files"], strict=True):
-            for name in ("digest", "digestSource"):
+            for name in ("digest", "digestSource", "archiveDigest"):
                 if name not in item:
                     continue
                 if name in keys(obj):
@@ -695,6 +725,7 @@ def manifest_with_digests(
     vendor_id: str,
     digest_updates: dict[Path, tuple[str, str | None]],
     path: Path,
+    archive_digests: dict[Path, str] | None = None,
 ) -> str:
     raw, writer = decode_manifest(path, snapshot)
     for vendor_entry in raw["vendors"]:
@@ -704,6 +735,8 @@ def manifest_with_digests(
                 if target in digest_updates:
                     digest, source = digest_updates[target]
                     file_entry["digest"] = digest
+                    if archive_digests and target in archive_digests:
+                        file_entry["archiveDigest"] = archive_digests[target]
                     if source is not None:
                         file_entry["digestSource"] = source
             break
@@ -805,16 +838,137 @@ def needs_approval(item: SyncPlanItem, source: str | None, digest: str) -> bool:
             and (source is None or not item.digest_source or item.digest_source == source))
 
 
+def _bounded_copy(reader, dest, limit: int) -> None:
+    while chunk := reader.read(min(65536, limit + 1)):
+        limit -= len(chunk)
+        if limit < 0:
+            raise SyncError("expanded archive exceeds size limit")
+        dest.write(chunk)
+
+
+def _select_members(path: Path, names: set[str]) -> dict[str, Path]:
+    """Never use archive paths as destinations. Scan to the end to reject duplicates."""
+    found: dict[str, Path] = {}
+    remaining = MAX_TAR_BYTES
+
+    def select(index, name, regular, size, open_member):
+        nonlocal remaining
+        if index >= MAX_ARCHIVE_ENTRIES:
+            raise SyncError("too many archive entries")
+        while name.startswith("./"):
+            name = name[2:]
+        if name not in names:
+            return
+        if name in found:
+            raise SyncError(f"duplicate archive member: {name}")
+        if not regular or not 0 <= size <= min(remaining, MAX_MEMBER_BYTES):
+            raise SyncError(f"expected a regular archive member within size limits: {name}")
+        remaining -= size
+        output = path.with_name(f"member-{index}")
+        with open_member() as reader, output.open("xb") as dest:
+            _bounded_copy(reader, dest, size)
+            if dest.tell() != size:
+                raise SyncError(f"incomplete archive member: {name}")
+        found[name] = output
+
+    try:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                for index, info in enumerate(archive.infolist()):
+                    kind = stat.S_IFMT(info.external_attr >> 16)
+                    regular = (not info.is_dir() and kind in (0, stat.S_IFREG)
+                               and info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED))
+                    select(index, info.orig_filename, regular, info.file_size,
+                           lambda info=info: archive.open(info))
+        else:
+            # Bound the entire tar stream, including skipped files and metadata.
+            with path.open("rb") as src:
+                compressed = src.read(2) == b"\x1f\x8b"
+            if compressed:
+                tar_path = path.with_name("expanded.tar")
+                with gzip.open(path, "rb") as src, tar_path.open("xb") as dest:
+                    _bounded_copy(src, dest, MAX_TAR_BYTES)
+                path = tar_path
+            with tarfile.open(path, "r:") as tar:
+                for index, info in enumerate(tar):
+                    select(index, info.name, info.isfile() and not info.issparse(), info.size,
+                           lambda info=info: tar.extractfile(info))
+    except (OSError, ValueError, EOFError, RuntimeError, tarfile.TarError,
+            zipfile.BadZipFile, zlib.error) as exc:
+        raise SyncError(f"cannot read archive: {exc}") from exc
+    if names - found.keys():
+        raise SyncError(f"missing archive member: {sorted(names - found.keys())[0]}")
+    return found
+
+
+@dataclass
+class Archive:
+    path: Path
+    digest: str
+    members: dict[str, Path]
+
+
+def _archives(
+    plan: list[SyncPlanItem], vendor: Vendor, urlopen: UrlOpen, staging: ExitStack,
+    *, check: bool = False, strict: bool = False, preview: bool = False,
+) -> dict[str, Archive]:
+    """Fetch each archive once per vendor. Resolved drift checks stay offline."""
+    fixed = vendor.fetch.type == "url-files"
+    groups: dict[str, list[tuple[SyncPlanItem, VendorFile]]] = {}
+    for item, file in zip(plan, vendor.files, strict=True):
+        if not item.archive_member:
+            continue
+        if check and item.digest and (fixed or item.digest_source == item.provenance):
+            continue
+        groups.setdefault(item.url, []).append((item, file))
+    results = {}
+    for url, entries in groups.items():
+        path = Path(staging.enter_context(tempfile.TemporaryDirectory())) / "archive"
+        try:
+            digest = _fetch_digest(url, urlopen, path, limit=MAX_ARCHIVE_BYTES)
+        except SizeLimitExceeded as exc:
+            raise SyncError(f"{vendor.id}: archive exceeds 64 MiB") from exc
+        names = set()
+        for item, file in entries:
+            names.add(require_string(item.archive_member, "archiveMember"))
+            if file.checksum_url and checksum_digest(file, urlopen) != digest:
+                raise SyncError(f"{vendor.id}: publisher archive checksum mismatch")
+            unchanged = fixed or not item.digest_source or item.digest_source.partition("#")[0] == url
+            if file.archive_digest and file.archive_digest != digest and unchanged:
+                if preview:
+                    print(f"{vendor.id}: strict sync blocked, archive {file.archive_digest} -> {digest}")
+                elif fixed or strict or check:
+                    raise SyncError(f"{vendor.id}: archive checksum mismatch for {item.target} "
+                                    f"(recorded {file.archive_digest}, upstream {digest})")
+        results[url] = Archive(path, digest, _select_members(path, names))
+    return results
+
+
 def preview_vendor(repo_root: Path, vendor: Vendor, urlopen: UrlOpen) -> None:
+    with ExitStack() as staging:
+        plan = plan_vendor_sync(vendor)
+        archives = _archives(plan, vendor, urlopen, staging, preview=True)
+        _preview_files(repo_root, vendor, urlopen, plan, archives)
+
+
+def _preview_files(
+    repo_root: Path, vendor: Vendor, urlopen: UrlOpen,
+    plan: list[SyncPlanItem], archives: dict[str, Archive],
+) -> None:
     revision = vendor.current_digest if vendor.fetch.type == "github-ref-files" else vendor.current_value
-    digests: dict[str, str] = {}
-    for item in plan_vendor_sync(vendor):
+    digests = {url: archive.digest for url, archive in archives.items()}
+    for item, file in zip(plan, vendor.files, strict=True):
         target = resolve_target(repo_root, item.target)
         if item.url not in digests:
             digests[item.url] = _fetch_digest(item.url, urlopen)
         digest = digests[item.url]
-        source = item.url if vendor.fetch.type != "url-files" else None
+        source = item.provenance if vendor.fetch.type != "url-files" else None
         changes = []
+        if item.archive_member:
+            print(f"{vendor.id}: archive {digest}, member {item.archive_member}")
+            if file.archive_digest != digest:
+                changes.append("update archive digest")
+            digest = sha256_digest_path(archives[item.url].members[item.archive_member])
         local = sha256_digest_path(target) if target.exists() else None
         if local is None:
             changes.append("create")
@@ -850,12 +1004,14 @@ def sync_vendor(
     digest_updates: dict[Path, tuple[str, str | None]] = {}
     plan = plan_vendor_sync(vendor)
     with ExitStack() as staging:
+        archives = _archives(plan, vendor, urlopen, staging, check=check, strict=strict)
+        archive_digests = {}
         url_counts = Counter(item.url for item in plan)
         downloads: dict[str, tuple[Path, str]] = {}
         upstream_digests: dict[str, str] = {}
         for item, file in zip(plan, vendor.files, strict=True):
             target = resolve_target(repo_root, item.target)
-            source = item.url if vendor.fetch.type != "url-files" else None
+            source = item.provenance if vendor.fetch.type != "url-files" else None
             if check:
                 if not target.exists():
                     raise DriftError(
@@ -865,9 +1021,13 @@ def sync_vendor(
                 if expected_digest is None or (
                     source is not None and source != item.digest_source
                 ):
-                    if item.url not in upstream_digests:
-                        upstream_digests[item.url] = _fetch_digest(item.url, urlopen)
-                    expected_digest = upstream_digests[item.url]
+                    if item.archive_member:
+                        expected_digest = sha256_digest_path(archives[item.url].members[item.archive_member])
+                    else:
+                        if item.url not in upstream_digests:
+                            upstream_digests[item.url] = (archives[item.url].digest if item.url in archives
+                                                          else _fetch_digest(item.url, urlopen))
+                        expected_digest = upstream_digests[item.url]
                     if item.digest is not None and item.digest != expected_digest:
                         raise DriftError(f"{vendor.id}: digest drift for {item.target.as_posix()}")
                 _check_target(target, item, vendor.id, expected_digest)
@@ -876,6 +1036,14 @@ def sync_vendor(
                 raise SyncError(f"{vendor.id}: target is the manifest: {item.target}")
 
             cached = downloads.get(item.url)
+            if item.url in archives:
+                archive = archives[item.url]
+                if item.archive_member:
+                    member = archive.members[item.archive_member]
+                    cached = member, sha256_digest_path(member)
+                    archive_digests[item.target] = archive.digest
+                else:
+                    cached = archive.path, archive.digest
             if cached is None:
                 fetched_tmp = _stage_file(target, staging)
                 fetched_digest = _fetch_digest(item.url, urlopen, fetched_tmp)
@@ -883,7 +1051,7 @@ def sync_vendor(
                     downloads[item.url] = fetched_tmp, fetched_digest
             else:
                 fetched_digest = cached[1]
-            if file.checksum_url and checksum_digest(file, urlopen) != fetched_digest:
+            if file.checksum_url and not item.archive_member and checksum_digest(file, urlopen) != fetched_digest:
                 raise SyncError(f"{vendor.id}: publisher checksum mismatch for {item.target}")
             if strict and needs_approval(item, source, fetched_digest):
                 raise SyncError(
@@ -905,7 +1073,7 @@ def sync_vendor(
                 replacements[target] = fetched_tmp
             elif cached is None and url_counts[item.url] == 1:
                 fetched_tmp.unlink()
-            if fetched_digest != item.digest or (
+            if fetched_digest != item.digest or file.archive_digest != archive_digests.get(item.target) or (
                 source is not None and source != item.digest_source
             ):
                 digest_updates[item.target] = (fetched_digest, source)
@@ -913,7 +1081,9 @@ def sync_vendor(
         if snapshot is not None:
             updated = snapshot.text
             if digest_updates:
-                updated = manifest_with_digests(snapshot.text, vendor.id, digest_updates, manifest_path)
+                updated = manifest_with_digests(
+                    snapshot.text, vendor.id, digest_updates, manifest_path, archive_digests
+                )
                 tmp = _stage_file(manifest_path, staging)
                 tmp.write_text(updated, encoding="utf-8")
                 shutil.copymode(manifest_path, tmp)
@@ -1127,16 +1297,17 @@ def poll_url(file: VendorFile, urlopen: UrlOpen, cache: Path | None = None,
              output: Path | None = None) -> str:
     url = require_string(file.url, "url")
     expected = checksum_digest(file, urlopen) if file.checksum_url else None
-    if expected and (output is None or expected == file.digest):
+    recorded = file.archive_digest or file.digest
+    if expected and (output is None or expected == recorded):
         return expected
 
     def entry(digest):
         return cache / hashlib.sha256((url + "\n" + digest).encode()).hexdigest()
 
     tag = None
-    if cache and file.digest and urlopen is default_urlopen and not expected:
+    if cache and recorded and urlopen is default_urlopen and not expected:
         try:
-            with entry(file.digest).open("rb") as stream:
+            with entry(recorded).open("rb") as stream:
                 candidate = stream.read(515).decode("ascii")
             if STRONG_ETAG.fullmatch(candidate):
                 tag = candidate
@@ -1169,7 +1340,7 @@ def poll_url(file: VendorFile, urlopen: UrlOpen, cache: Path | None = None,
     try:
         digest = _fetch_digest(url, request, output, limit=file.max_check_bytes)
     except NotModified:
-        return require_string(file.digest, "digest")
+        return require_string(recorded, "digest")
     if expected and digest != expected:
         raise SyncError("Download does not match the publisher checksum")
     if cache and received_tag and STRONG_ETAG.fullmatch(received_tag):
@@ -1199,7 +1370,7 @@ def check_urls(selected: tuple[Vendor, ...], urlopen: UrlOpen, cache: Path | Non
                 print(f"{label}: upstream check failed", file=sys.stderr)
                 failed = True
                 continue
-            if digest != file.digest:
+            if digest != (file.archive_digest or file.digest):
                 print(f"{label}: changed upstream ({digest})")
                 failed = True
             else:

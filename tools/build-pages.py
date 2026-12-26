@@ -40,6 +40,7 @@ def main() -> None:
     }
     # Never offer a writer from a release that predates the hosted sub-action.
     release = tuple(map(int, installer["VENDORED_RELEASE_TAG"].removeprefix("v").split(".")))
+    templates["archiveSupport"] = release > (1, 0, 19) or bool(args.ref and cli_ref != bootstrap_ref)
     if release > (1, 0, 15) or (args.ref and cli_ref != bootstrap_ref):
         templates["hostedWorkflow"] = (examples / "hosted-workflow.yml.in").read_text(
             encoding="utf-8"

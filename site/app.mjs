@@ -30,7 +30,8 @@ const hints = {
   commit: ['Commit SHA', '40 hexadecimal characters'],
   asset: ['Asset filename', 'setup.sh'],
   url: ['Download URL', 'https://example.org/schema.json'],
-  digest: ['SHA-256', '64 hexadecimal characters'],
+  digest: ['SHA-256 of the download', '64 hexadecimal characters'],
+  archiveMember: ['File inside archive (optional)', 'dist/tool.sh'],
 };
 const make = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -54,7 +55,9 @@ function chooseSource(button) {
   el('tip').textContent = button.dataset.tip;
   el('fields').replaceChildren();
   sources.forEach((source) => source.setAttribute('aria-pressed', source === button));
-  for (const name of (button.dataset.fields + ' target').split(' ')) {
+  const fields = button.dataset.fields.split(' ');
+  if (templates.archiveSupport) fields.push('archiveMember');
+  for (const name of [...fields, 'target']) {
     const [label, sample] = hints[name],
       l = make('label', label),
       input = document.createElement('input');
@@ -62,7 +65,7 @@ function chooseSource(button) {
     input.name = name;
     input.placeholder =
       button.dataset.type === 'url-files' && name === 'target' ? 'vendor/schema.json' : sample;
-    input.required = true;
+    input.required = name !== 'archiveMember';
     input.spellcheck = false;
     l.append(input);
     el('fields').append(l);
@@ -153,6 +156,7 @@ function renderManifest() {
               vendor.currentValue +
               (vendor.currentDigest ? ' (' + vendor.currentDigest.slice(0, 10) + ')' : ''),
         ),
+        ...(file.archiveMember ? [make('small', 'Archive member: ' + file.archiveMember)] : []),
         make('small', tracked.includes(file.target) ? 'Renovate can track this pin' : 'Manual refresh'),
       );
       remove.onclick = () => {
