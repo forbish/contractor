@@ -264,3 +264,13 @@ test('keeps the wizard, self-hosted filters and pinned legacy CLI in sync', () =
   assert.deepEqual(rule.matchFileNames, ['contractor.yml']);
   assert.equal(rule.postUpgradeTasks.fileFilters[0], 'contractor.yml');
 });
+
+test('preserves fixed URL polling limits and rejects invalid overrides', () => {
+  const file = { target: 'vendor/data', url: 'https://example.org/data', digest: 'sha256:' + 'a'.repeat(64), maxCheckBytes: 42 };
+  const load = () => importManifest({ vendors: [] }, JSON.stringify({
+    vendors: [{ id: 'data', fetch: { type: 'url-files' }, files: [file] }],
+  }));
+  assert.equal(load().vendors[0].files[0].maxCheckBytes, 42);
+  file.maxCheckBytes = 0;
+  assert.throws(load, /maxCheckBytes/);
+});

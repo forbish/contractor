@@ -232,6 +232,18 @@
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
         },
+        "checksumUrl": {
+          "description": "HTTPS publisher SHA-256 file for fixed URL polling.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "maxCheckBytes": {
+          "description": "Download limit for fixed-URL polling only, in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 26214400
+        },
         "digestSource": {
           "description": "Download URL associated with a GitHub file digest, recorded by sync.",
           "type": "string",
@@ -245,7 +257,7 @@
           "type": "boolean"
         }
       },
-      "dependentRequired": { "digestSource": ["digest"] },
+      "dependentRequired": { "digestSource": ["digest"], "maxCheckBytes": ["url"], "checksumUrl": ["url"] },
       "allOf": [
         {
           "if": { "required": ["url"] },

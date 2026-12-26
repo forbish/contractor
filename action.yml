@@ -5,8 +5,11 @@ branding:
   color: blue
 inputs:
   operation:
-    description: "Choose check (default), validate, plan or sync. Only sync writes files."
+    description: "Choose check (default), check-urls, validate, plan or sync. Only sync writes files."
     default: check
+  etag-cache:
+    description: Optional trusted ETag cache directory for check-urls
+    default: ""
   root:
     description: Consumer repository directory containing the Contractor manifest
     default: .
@@ -19,17 +22,23 @@ runs:
     - name: Run Contractor
       shell: bash
       env:
+        CONTRACTOR_ETAG_CACHE: ${{ inputs.etag-cache }}
         CONTRACTOR_OPERATION: ${{ inputs.operation }}
         VENDORED_ACTION_PATH: ${{ github.action_path }}
         VENDORED_CONSUMER_ROOT: ${{ inputs.root }}
       run: |
         set -euo pipefail
+        options=()
+        if [[ "$CONTRACTOR_OPERATION" == check-urls && -n "${CONTRACTOR_ETAG_CACHE:-}" ]]; then
+          options+=("--etag-cache=$CONTRACTOR_ETAG_CACHE")
+        fi
         case "$CONTRACTOR_OPERATION" in
+          check-urls) flag=--check-urls ;;
           check) flag=--check ;;
           validate) flag=--validate ;;
           plan) flag=--plan ;;
           sync) flag=--strict ;;
-          *) echo "Expected check, validate, plan or sync" >&2; exit 2 ;;
+          *) echo "Expected check, check-urls, validate, plan or sync" >&2; exit 2 ;;
         esac
         python3 -m pip install -r "$VENDORED_ACTION_PATH/requirements.txt"
-        python3 "$VENDORED_ACTION_PATH/tools/sync-vendored.py" --root="$VENDORED_CONSUMER_ROOT" "$flag"
+        python3 "$VENDORED_ACTION_PATH/tools/sync-vendored.py" --root="$VENDORED_CONSUMER_ROOT" "$flag" "${options[@]}"

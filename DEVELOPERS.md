@@ -19,6 +19,14 @@ Edit [the SVG](assets/contractor.svg) and regenerate [the transparent PNG](asset
 magick -background none -size 2048x2048 assets/contractor.svg -resize 1024x1024 -strip -define png:exclude-chunks=date,time PNG32:assets/contractor.png
 ```
 
+## Fixed URL pilot
+
+The Monday 04:37 UTC job in [check-urls.yml](.github/workflows/check-urls.yml) runs on main.
+It polls the Renovate schema in runner temporary storage. Only a validated change requests
+a repository-scoped token from the existing main-only PR writer. The signed proposal updates
+the schema and its digest together. Check the upstream version and review both files before merging.
+An open proposal is left alone. Inspect any abandoned branch before retrying.
+
 ## Hosted PR completion
 
 The [workflow template](examples/hosted-workflow.yml.in) runs on the trusted base. Never check out the PR or run scripts from the consumer in this job. The writer reads Git blobs, verifies the old files and syncs selected pins in scratch space. It creates a direct child of the reviewed head. The explicit Git lease rejects a changed, deleted or rewound branch. The base check is separate from the push, so keep strict up-to-date checks on the protected default branch.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import http.client
 import json
@@ -30,12 +31,17 @@ MANIFEST_PATH = Path(".github/contractor.json5")
 LEGACY_MANIFEST_PATH = Path("vendored.json")
 EXECUTABLE_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
 DEFAULT_REF_TEMPLATE = "{{version}}"
+DEFAULT_CHECK_BYTES = 25 * 1024 * 1024
 MAX_FETCH_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = 1.0
 
 
 class SyncError(Exception):
     pass
+
+
+class SizeLimitExceeded(SyncError):
+    """An optional remote check exceeded its download budget."""
 
 
 class DriftError(SyncError):
@@ -130,6 +136,8 @@ class VendorFile:
     digest: str | None = None
     digest_source: str | None = None
     executable: bool = False
+    max_check_bytes: int = DEFAULT_CHECK_BYTES
+    checksum_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -316,6 +324,18 @@ def parse_vendor_files(
                 f"vendors[{index}].files[{file_index}].source must be a string when provided"
             )
 
+        checksum = None
+        if "checksumUrl" in file_object:
+            checksum = require_string(file_object["checksumUrl"], "checksumUrl")
+            parsed = urllib.parse.urlsplit(checksum)
+            if (fetch.type != "url-files" or parsed.scheme != "https" or not parsed.hostname
+                    or parsed.username is not None or parsed.port == 0 or re.search(r"\s", checksum)):
+                raise ValueError("checksumUrl requires a fixed URL file and an HTTPS checksum URL")
+        limit = file_object.get("maxCheckBytes", DEFAULT_CHECK_BYTES)
+        if "maxCheckBytes" in file_object and fetch.type != "url-files":
+            raise ValueError("maxCheckBytes applies only to fixed URLs")
+        if type(limit) is not int or limit < 1:
+            raise ValueError("maxCheckBytes must be a positive integer")
         file_url: str | None = None
         file_digest: str | None = None
         if fetch.type == "url-files":
@@ -344,6 +364,8 @@ def parse_vendor_files(
                     f"vendors[{index}].files[{file_index}].digestSource",
                 ),
                 executable=executable,
+                max_check_bytes=limit,
+                checksum_url=checksum,
             )
         )
     return tuple(files)
@@ -557,7 +579,18 @@ def sha256_digest_path(path: Path, chunk_size: int = 65536) -> str:
     return "sha256:" + h.hexdigest()
 
 
-def _fetch_digest(url: str, urlopen: UrlOpen, output: Path | None = None) -> str:
+def publisher_digest(response: http.client.HTTPResponse) -> str | None:
+    # Accept only an unambiguous, complete SHA-256 Content-Digest (RFC 9530).
+    value = response.getheader("Content-Digest", "")
+    match = re.fullmatch(r"sha-256=:([A-Za-z0-9+/]{43}=):", value.strip())
+    if match and response.status == 200 and not response.getheader("Content-Encoding"):
+        return "sha256:" + base64.b64decode(match[1], validate=True).hex()
+    return None
+
+
+def _fetch_digest(
+    url: str, urlopen: UrlOpen, output: Path | None = None, *, limit: int | None = None
+) -> str:
     last_exc: Exception | None = None
     for attempt in range(MAX_FETCH_ATTEMPTS):
         try:
@@ -566,22 +599,41 @@ def _fetch_digest(url: str, urlopen: UrlOpen, output: Path | None = None) -> str
                 output.open("wb") if output is not None else nullcontext()
             ) as f:
                 length = None
+                published = None
                 if isinstance(response, http.client.HTTPResponse):
                     if response.status == 206:
                         raise SyncError(f"failed to fetch {url}: received a partial response")
                     # HTTPResponse.read(size) can return EOF before Content-Length.
+                    if limit is not None:
+                        if response.status != 200:
+                            raise SyncError(f"unexpected HTTP status {response.status}")
+                        published = publisher_digest(response)
+                        if published and output is None:
+                            return published
                     length = response.length
+                if limit is not None and length is not None and length > limit:
+                    raise SizeLimitExceeded
                 received = 0
-                while chunk := response.read(65536):
-                    h.update(chunk)
+                while True:
+                    # One lookahead byte distinguishes exact-limit EOF from overflow.
+                    size = 65536 if limit is None else min(65536, limit - received + 1)
+                    chunk = response.read(size)
+                    if not chunk:
+                        break
                     received += len(chunk)
+                    if limit is not None and received > limit:
+                        raise SizeLimitExceeded
+                    h.update(chunk)
                     if f is not None:
                         f.write(chunk)
                 if length is not None and received != length:
                     raise urllib.error.URLError(
                         f"incomplete response: expected {length} bytes, received {received}"
                     )
-            return "sha256:" + h.hexdigest()
+                digest = "sha256:" + h.hexdigest()
+                if published and published != digest:
+                    raise SyncError("Content-Digest does not match the downloaded file")
+            return digest
         except (urllib.error.URLError, http.client.IncompleteRead, TimeoutError, ConnectionError) as exc:
             last_exc = exc
             client_error = (
@@ -589,7 +641,7 @@ def _fetch_digest(url: str, urlopen: UrlOpen, output: Path | None = None) -> str
                 and 400 <= exc.code < 500
                 and exc.code != 429
             )
-            if client_error or attempt + 1 >= MAX_FETCH_ATTEMPTS:
+            if limit is not None or client_error or attempt + 1 >= MAX_FETCH_ATTEMPTS:
                 raise SyncError(f"failed to fetch {url}: {exc}") from exc
             time.sleep(RETRY_BACKOFF_SECONDS * (2**attempt))
     raise SyncError(f"failed to fetch {url}: {last_exc}")
@@ -801,7 +853,7 @@ def sync_vendor(
         url_counts = Counter(item.url for item in plan)
         downloads: dict[str, tuple[Path, str]] = {}
         upstream_digests: dict[str, str] = {}
-        for item in plan:
+        for item, file in zip(plan, vendor.files, strict=True):
             target = resolve_target(repo_root, item.target)
             source = item.url if vendor.fetch.type != "url-files" else None
             if check:
@@ -831,6 +883,8 @@ def sync_vendor(
                     downloads[item.url] = fetched_tmp, fetched_digest
             else:
                 fetched_digest = cached[1]
+            if file.checksum_url and checksum_digest(file, urlopen) != fetched_digest:
+                raise SyncError(f"{vendor.id}: publisher checksum mismatch for {item.target}")
             if strict and needs_approval(item, source, fetched_digest):
                 raise SyncError(
                     f"{vendor.id}: verify the new checksum for {item.target.as_posix()} "
@@ -1036,6 +1090,123 @@ def write_bootstrap(root: Path) -> list[tuple[Path, str]]:
     return actions
 
 
+def checksum_digest(file: VendorFile, urlopen: UrlOpen) -> str:
+    """Read a bare SHA-256 or exactly one matching GNU sha256sum entry."""
+    name = urllib.parse.unquote(urllib.parse.urlsplit(file.url).path.rsplit("/", 1)[-1])
+    try:
+        with urlopen(require_string(file.checksum_url, "checksumUrl")) as response:
+            if isinstance(response, http.client.HTTPResponse):
+                if (response.status != 200 or (response.length or 0) > 65536
+                        or not response.geturl().startswith("https://")):
+                    raise SyncError("Invalid checksum response")
+                length = response.length
+            else:
+                length = None
+            data = response.read(65537)
+        if len(data) > 65536 or (length is not None and len(data) != length):
+            raise SyncError("Oversized or incomplete checksum file")
+        text = data.decode("utf-8").rstrip("\r\n")
+    except (OSError, UnicodeError, http.client.HTTPException) as exc:
+        raise SyncError("Unable to read checksum file") from exc
+    if re.fullmatch(r"[a-fA-F0-9]{64}", text):
+        return "sha256:" + text.lower()
+    matches = re.findall(r"^([a-fA-F0-9]{64}) [ *]" + re.escape(name) + r"\r?$", text, re.M)
+    if not name or len(matches) != 1:
+        raise SyncError("Expected one matching SHA-256 checksum")
+    return "sha256:" + matches[0].lower()
+
+
+STRONG_ETAG = re.compile(r'"[!#-~]{0,512}"')
+
+
+class NotModified(Exception):
+    """A conditional request matched a previously hashed representation."""
+
+
+def poll_url(file: VendorFile, urlopen: UrlOpen, cache: Path | None = None,
+             output: Path | None = None) -> str:
+    url = require_string(file.url, "url")
+    expected = checksum_digest(file, urlopen) if file.checksum_url else None
+    if expected and (output is None or expected == file.digest):
+        return expected
+
+    def entry(digest):
+        return cache / hashlib.sha256((url + "\n" + digest).encode()).hexdigest()
+
+    tag = None
+    if cache and file.digest and urlopen is default_urlopen and not expected:
+        try:
+            with entry(file.digest).open("rb") as stream:
+                candidate = stream.read(515).decode("ascii")
+            if STRONG_ETAG.fullmatch(candidate):
+                tag = candidate
+        except (FileNotFoundError, UnicodeError):
+            pass
+
+    received_tag = None
+
+    def request(address):
+        nonlocal received_tag
+        if tag:
+            req = build_request(address)
+            req.add_unredirected_header("If-None-Match", tag)
+            try:
+                response = _build_opener().open(req, timeout=30)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 304 and exc.geturl() == address and exc.headers.get("ETag") == tag:
+                    exc.close()
+                    raise NotModified from None
+                if exc.code != 304:
+                    raise
+                exc.close()
+                response = urlopen(address)
+        else:
+            response = urlopen(address)
+        if isinstance(response, http.client.HTTPResponse) and response.geturl() == address:
+            received_tag = response.getheader("ETag")
+        return response
+
+    try:
+        digest = _fetch_digest(url, request, output, limit=file.max_check_bytes)
+    except NotModified:
+        return require_string(file.digest, "digest")
+    if expected and digest != expected:
+        raise SyncError("Download does not match the publisher checksum")
+    if cache and received_tag and STRONG_ETAG.fullmatch(received_tag):
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=cache, delete=False) as tmp:
+            tmp.write(received_tag.encode("ascii"))
+        Path(tmp.name).replace(entry(digest))
+    return digest
+
+
+def check_urls(selected: tuple[Vendor, ...], urlopen: UrlOpen, cache: Path | None = None) -> int:
+    failed = False
+    for vendor in selected:
+        if vendor.fetch.type != "url-files":
+            continue
+        validate_sources(vendor)
+        for file in vendor.files:
+            label = f"{vendor.id}: {file.target.as_posix()}"
+            try:
+                digest = poll_url(file, urlopen, cache)
+            except SizeLimitExceeded:
+                warning = "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else "warning: "
+                print(f"{warning}{label}: skipped (exceeds {file.max_check_bytes} bytes)", file=sys.stderr)
+                continue
+            except SyncError:
+                # The request URL can include sensitive query parameters.
+                print(f"{label}: upstream check failed", file=sys.stderr)
+                failed = True
+                continue
+            if digest != file.digest:
+                print(f"{label}: changed upstream ({digest})")
+                failed = True
+            else:
+                print(f"{label}: unchanged")
+    return int(failed)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Sync exact-copy vendored sources from upstream."
@@ -1068,6 +1239,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--manifest",
         help="Path to the manifest file (default for new projects: .github/contractor.json5).",
     )
+    parser.add_argument("--etag-cache", type=Path, help="Trusted cache directory for fixed URL checks.")
     operations = parser.add_mutually_exclusive_group()
     operations.add_argument(
         "--bootstrap",
@@ -1099,6 +1271,8 @@ def build_parser() -> argparse.ArgumentParser:
             "pins. Verifies legacy or changed GitHub pins upstream."
         ),
     )
+    operations.add_argument("--check-urls", action="store_true",
+                            help="Compare fixed URLs with recorded digests without writing (25 MiB default).")
     operations.add_argument("--validate", action="store_true",
                             help="Validate the manifest and targets without fetching or writing.")
     operations.add_argument("--plan", action="store_true",
@@ -1113,7 +1287,10 @@ def main(
     repo_root: Path | None = None,
     urlopen: UrlOpen | None = None,
 ) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.etag_cache and not args.check_urls:
+        parser.error("--etag-cache requires --check-urls")
     if args.bootstrap is not None:
         for path, action in write_bootstrap(Path(args.bootstrap)):
             print(f"bootstrap: {action} {path.as_posix()}")
@@ -1147,11 +1324,11 @@ def main(
     manifest_path = (
         Path(args.manifest).resolve() if args.manifest else default_manifest(repo_root)
     )
-    if not args.manifest and (args.strict or args.plan or args.validate):
+    if not args.manifest and (args.strict or args.plan or args.validate or args.check_urls):
         resolve_target(repo_root, manifest_path.relative_to(repo_root))
     manifest_path = manifest_path.resolve()
     with ExitStack() as locks:
-        if not (args.check or args.plan or args.validate):
+        if not (args.check or args.plan or args.validate or args.check_urls):
             lock = manifest_path.with_name(manifest_path.name + ".sync-lock")
             try:
                 lock.mkdir()
@@ -1165,6 +1342,8 @@ def main(
         manifest = load_manifest(manifest_path, text=text)
         validate_targets(repo_root, manifest_path, manifest)
         selected = manifest.select(args.vendor_ids, args.fetch_types)
+        if args.check_urls:
+            return check_urls(selected, urlopen, args.etag_cache)
         if args.validate or args.plan or args.strict:
             for vendor in selected:
                 validate_sources(vendor)

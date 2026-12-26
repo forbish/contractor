@@ -78,7 +78,9 @@ def test_action_operations(tmp_path):
             assert target.read_bytes() == payload
             run(default)
             assert requests == ["/file", "/file"]
+            assert "unchanged" in run("check-urls")
             payload = b"unexpected"
+            assert "changed upstream" in run("check-urls", 1)
             run("sync", 1)
             assert target.read_bytes() == b"release"
             file["digest"] = "sha256:" + hashlib.sha256(payload).hexdigest()
