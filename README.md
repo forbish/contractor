@@ -17,7 +17,7 @@ Contractor is a Renovate extension for keeping files from third-party vendors up
 | A file from a GitHub release  | Release version              | A named release attachment             |
 | A file in a GitHub repository | Git tag or published release | A path in the source tree at that tag  |
 | A file from a moving branch   | Commit SHA of a Git ref      | A path at the pinned commit            |
-| A file at a fixed URL         | No automatic tracking        | The current download when you run sync |
+| A file at a fixed URL         | Optional scheduled SHA-256 check | Review changed bytes before syncing |
 
 ## Give Contractor its first job
 
@@ -48,7 +48,7 @@ Review the pin, files and checksums in one pull request.
 - **Hosted Renovate** opens the pin PR. The optional [completion workflow](examples/hosted-workflow.yml.in) adds the files and checksums in a second commit. It needs a dedicated GitHub App and a release that includes [the hosted Action](hosted/action.yml). You can also sync the PR branch yourself.
 - **[Self-hosted Renovate](https://forbish.github.io/contractor/guide.html#self-hosted-renovate)** runs Contractor before opening the PR.
 
-The [CI check](https://forbish.github.io/contractor/guide.html#drift) catches missing or modified copies. For fixed URLs it checks the committed file against its recorded SHA-256. Run [sync](https://forbish.github.io/contractor/guide.html#manual-sync) to fetch fresh contents.
+The [CI check](https://forbish.github.io/contractor/guide.html#drift) catches missing or modified copies. For fixed URLs it checks the committed file against its recorded SHA-256. Schedule `check-urls` separately to detect upstream changes without writing files. Downloads over 25 MiB are skipped by default.
 
 <details>
 <summary>Show the update diagram</summary>
@@ -56,14 +56,14 @@ The [CI check](https://forbish.github.io/contractor/guide.html#drift) catches mi
 ```mermaid
 flowchart TB
     accTitle: How Contractor tracks and syncs upstream files
-    accDescr: Renovate updates pins for GitHub sources. Contractor completes a hosted Renovate PR, or the self-hosted runner syncs before opening it. A fixed URL is refreshed explicitly. Contractor records checksums and checks the committed copies for drift.
+    accDescr: Renovate updates pins for GitHub sources. Contractor completes a hosted Renovate PR, or the self-hosted runner syncs before opening it. An optional scheduled check compares fixed URLs before explicit refresh. Contractor records checksums and checks the committed copies for drift.
 
     subgraph Sources["Sources in the Contractor manifest"]
         direction LR
         Asset["Release asset<br/>Track release version"]
         Tag["Repository file at a tag<br/>Track Git tag"]
         Ref["Repository file on a Git ref<br/>Track commit SHA"]
-        URL["Fixed URL<br/>Check SHA-256 on sync"]
+        URL["Fixed URL<br/>Optional SHA-256 check"]
     end
 
     subgraph Renovate["Renovate"]
@@ -83,7 +83,7 @@ flowchart TB
     Ref --> Pin
     Hosted -->|Complete the same PR| Sync
     Runner --> Sync
-    URL -.->|Explicit refresh| Sync
+    URL -.->|Review then refresh| Sync
 ```
 
 </details>

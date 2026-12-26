@@ -93,8 +93,8 @@
       <p>
         Some vendors publish a file at one permanent URL. Contractor itself keeps a copy of
         <a href="https://docs.renovatebot.com/renovate-schema.json">Renovate’s schema</a>
-        this way. Run sync to refresh that copy. CI checks the stored checksum locally, so it won’t tell you
-        when the remote file changes.
+        this way. Use <a href="#check-urls">scheduled checks</a> to detect upstream changes.
+        Run sync to refresh the copy after review.
       </p>
       <h2 id="setup">First sync with the wizard</h2>
       <ol>
@@ -386,13 +386,14 @@ python3 tools/sync-vendored.py --check</code></pre>
           <li><code>validate</code> checks the manifest, selectors and destination paths without
             requesting vendor files. The target files need not exist. Action setup still installs Python dependencies.</li>
           <li><code>check</code> verifies the existing copies as described below.</li>
+          <li><code>check-urls</code> polls fixed URLs against recorded checksums without writing files.</li>
           <li><code>plan</code> downloads each distinct URL per vendor to compare its hash with local
             files and recorded checksums. It reports proposed writes and executable changes without applying them.</li>
           <li><code>sync</code> writes the files and manifest in the workspace. Use it only with a trusted
             manifest and review the diff before committing. It does not push changes.</li>
         </ul>
         <p>
-          The CLI equivalents are <code>--validate</code>, <code>--check</code>, <code>--plan</code>
+          The CLI equivalents are <code>--validate</code>, <code>--check</code>, <code>--check-urls</code>, <code>--plan</code>
           and <code>--strict</code>. Add <code>--id example</code> to focus on one vendor.
           Strict sync accepts a first GitHub download or a changed GitHub source URL.
           If the bytes change at a fixed URL or at the same tag, the sync stops before publishing
@@ -403,6 +404,44 @@ python3 tools/sync-vendored.py --check</code></pre>
           <code>digest</code> in the manifest and repeat strict sync. A preview cannot guarantee
           that the next download is identical. Running the CLI without flags retains its original
           behaviour and refreshes checksums automatically.
+        </p>
+      </section>
+      <section aria-labelledby="check-urls">
+        <h2 id="check-urls">Watch fixed URLs</h2>
+        <p>
+          On a trusted default branch, schedule a separate read-only job with
+          <code>operation: check-urls</code>. Use a Contractor revision that includes this operation.
+          The local equivalent is <code>python3 tools/sync-vendored.py --check-urls</code>.
+          Add <code>--id example</code> to check a single vendor.
+        </p>
+        <p>
+          A changed SHA-256 or a failed request fails the job. A different hash says the file changed,
+          not which version is newer. Review the source before running an explicit sync.
+          This check leaves both the manifest and local files untouched.
+        </p>
+        <p>
+          Contractor uses a SHA-256 Content-Digest header when available. Otherwise it hashes the
+          response as it downloads. A file over 25 MiB is skipped with a warning, even without a
+          Content-Length header. A skipped file has not been verified. Set
+          <code>"maxCheckBytes": 52428800</code> on an individual URL file to allow 50 MiB.
+          This limit applies only to polling. Plan and sync can download the entire file.
+        </p>
+        <p>
+          To reuse strong ETags, pass <code>--etag-cache DIR</code> or the Action input
+          <code>etag-cache</code>. Persist that directory between runs of the trusted branch.
+          A validator applies only to the exact URL and SHA-256. A matching HTTP 304 saves the
+          download. Weak validators and redirects fall back to checking the content.
+        </p>
+        <p>
+          If the publisher provides checksums, add <code>"checksumUrl": "https://example.org/SHA256SUMS"</code>
+          to the file entry. Polling reads just this HTTPS file (up to 64 KiB). Supply a bare SHA-256
+          or one matching sha256sum entry for the download filename. Explicit sync verifies the bytes
+          against that checksum before replacing files. A checksum from the same publisher detects
+          inconsistencies but provides no independent authentication.
+        </p>
+        <p>
+          Contractor’s own weekly workflow uses a separate writer to propose only the Renovate schema
+          and its recorded hash. The generic check never opens pull requests.
         </p>
       </section>
       <section aria-labelledby="drift">

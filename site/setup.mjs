@@ -188,6 +188,17 @@ function validateImportedVendor(vendor) {
         })) invalid('a relative destination outside the setup files is required.');
     if (file.executable !== undefined && typeof file.executable !== 'boolean') invalid('executable must be a boolean.');
     if (file.digest !== undefined && !/^sha256:[a-f\d]{64}$/.test(file.digest)) invalid('invalid SHA-256 digest.');
+    if (file.checksumUrl !== undefined) {
+      let checksum;
+      try { checksum = new URL(file.checksumUrl); } catch { invalid('invalid checksumUrl.'); }
+      if (type !== 'url-files' || checksum.protocol !== 'https:' || checksum.username || checksum.password) {
+        invalid('checksumUrl requires a fixed file and an HTTPS URL without credentials.');
+      }
+    }
+    if (file.maxCheckBytes !== undefined &&
+        (type !== 'url-files' || !Number.isSafeInteger(file.maxCheckBytes) || file.maxCheckBytes < 1)) {
+      invalid('maxCheckBytes must be a positive integer for a fixed URL.');
+    }
     if (file.digestSource !== undefined && (!file.digest || !text(file.digestSource))) invalid('digestSource needs a digest and source URL.');
     if (rawFile && (!text(file.source) || file.source.startsWith('/') || file.source.split('/').includes('..'))) {
       invalid('a relative upstream file is required.');

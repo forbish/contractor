@@ -1,3 +1,4 @@
+import base64
 import email.message
 import hashlib
 import http.client
@@ -2103,3 +2104,141 @@ def test_json_comments_survive_digest_insert_and_replace(name):
         assert "/* keep */" in snapshot
         assert "https://example.com/out" in snapshot
         assert module.decode_manifest(path, snapshot)[0]["vendors"][0]["files"][0]["digest"] == digest
+
+
+@pytest.mark.parametrize("body, expected, message", [
+    (b"same", 0, "unchanged"), (b"diff", 1, "changed upstream"), (b"extra", 0, "skipped"),
+])
+def test_check_urls_streaming(tmp_path, capsys, body, expected, message):
+    manifest = tmp_path / "contractor.json"
+    vendor = url_vendor("out")
+    vendor["files"][0].update(digest="sha256:" + hashlib.sha256(b"same").hexdigest(), maxCheckBytes=4)
+    write_json(manifest, {"vendors": [vendor]})
+    previous = manifest.read_bytes()
+    assert main(["--check-urls"], repo_root=tmp_path, urlopen=lambda _: io.BytesIO(body)) == expected
+    output = capsys.readouterr()
+    assert message in output.out + output.err
+    assert manifest.read_bytes() == previous
+    assert list(tmp_path.iterdir()) == [manifest]
+
+
+def test_check_urls_uses_headers_before_body():
+    limit = module.DEFAULT_CHECK_BYTES
+    assert limit == 26214400
+    digest = hashlib.sha256(b"data").digest()
+
+    def response(extra):
+        class Connection:
+            def makefile(self, _mode):
+                return io.BytesIO(b"HTTP/1.1 200 OK\r\nContent-Length: 26214401\r\n" + extra + b"\r\n")
+        result = http.client.HTTPResponse(Connection())
+        result.begin()
+        result.read = lambda *_: pytest.fail("unexpected body read")
+        return result
+
+    with pytest.raises(module.SizeLimitExceeded):
+        module._fetch_digest("url", lambda _: response(b""), limit=limit)
+    header = b"Content-Digest: sha-256=:" + base64.b64encode(digest) + b":\r\n"
+    assert module._fetch_digest("url", lambda _: response(header), limit=limit) == "sha256:" + digest.hex()
+
+
+@pytest.mark.parametrize("limit", [True, 0, -1, 1.5, "5", None])
+def test_invalid_url_check_limit(tmp_path, limit):
+    vendor = url_vendor("out")
+    vendor["files"][0]["maxCheckBytes"] = limit
+    write_json(tmp_path / "contractor.json", {"vendors": [vendor]})
+    with pytest.raises(ValueError, match="maxCheckBytes"):
+        main(["--validate"], repo_root=tmp_path)
+
+
+def test_check_urls_bounds_unknown_length_and_keeps_sync_unlimited(tmp_path):
+    vendor = url_vendor("out")
+    vendor["files"][0]["maxCheckBytes"] = 5
+    write_json(tmp_path / "contractor.json", {"vendors": [vendor]})
+    reads = []
+
+    class Stream(io.BytesIO):
+        def read(self, size=-1):
+            chunk = super().read(size)
+            reads.append(len(chunk))
+            return chunk
+
+    def download(_):
+        return Stream(b"longer than five")
+
+    assert main(["--check-urls"], repo_root=tmp_path, urlopen=download) == 0
+    assert reads == [6]
+    assert main([], repo_root=tmp_path, urlopen=download) == 0
+    assert (tmp_path / "out").read_bytes() == b"longer than five"
+
+
+def test_conditional_url_check(tmp_path):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    requests = []
+    body = b"same"
+    tag = '"first"'
+
+    class Source(BaseHTTPRequestHandler):
+        def do_GET(self):
+            supplied = self.headers.get("If-None-Match")
+            requests.append(supplied)
+            self.send_response(304 if supplied == tag else 200)
+            self.send_header("ETag", tag)
+            self.end_headers()
+            if supplied != tag:
+                self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Source) as server:
+        worker = Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/file"
+            recorded = "sha256:" + hashlib.sha256(body).hexdigest()
+
+            def poll(address=url, digest=recorded):
+                file = module.VendorFile(Path("out"), url=address, digest=digest)
+                return module.poll_url(file, module.default_urlopen, tmp_path)
+
+            assert poll() == poll() == recorded
+            assert poll(url + "2") == recorded
+            assert poll(digest="sha256:" + "f" * 64) == recorded
+            tag = '"second"'
+            body = b"different"
+            assert poll() != recorded
+            assert requests == [None, '"first"', None, None, '"first"']
+            tag = 'W/"weak"'
+            assert poll(url + "3") == poll(url + "3")
+            assert requests[-2:] == [None, None]
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def test_publisher_checksum_and_sync(tmp_path):
+    body = b"new"
+    sha = hashlib.sha256(body).hexdigest()
+    vendor = url_vendor("out")
+    data = vendor["files"][0]
+    data.update(url="https://example.org/a%20b", checksumUrl="https://example.org/SHA256SUMS")
+    write_json(tmp_path / "contractor.json", {"vendors": [vendor]})
+    urls = []
+    listing = f"{sha}  other\n{sha.upper()} *a b\r\n".encode()
+
+    def download(url):
+        urls.append(url)
+        return io.BytesIO(listing if url == data["checksumUrl"] else body)
+
+    assert main(["--check-urls"], repo_root=tmp_path, urlopen=download) == 1
+    assert urls == [data["checksumUrl"]]
+    assert main([], repo_root=tmp_path, urlopen=download) == 0
+    assert (tmp_path / "out").read_bytes() == body
+    listing = sha.encode()
+    assert main(["--check-urls"], repo_root=tmp_path, urlopen=download) == 0
+    body = b"wrong"
+    with pytest.raises(SyncError, match="publisher checksum"):
+        main([], repo_root=tmp_path, urlopen=download)
+    assert (tmp_path / "out").read_bytes() == b"new"
+    for listing in [b"x" * 65537, f"{sha}  other".encode(), f"{sha}  a b\n{sha}  a b".encode()]:
+        assert main(["--check-urls"], repo_root=tmp_path, urlopen=download) == 1
