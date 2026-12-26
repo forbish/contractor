@@ -2,6 +2,6 @@
 .github/renovate-schema.json -text
 .github/workflows/release-changelog.yml text eol=lf
 .github/workflows/release-gate.yml text eol=lf
-scripts/release-changelog.py text eol=lf
-scripts/release-gate.py text eol=lf
-scripts/open-pages-pin-pr.py text eol=lf
+.github/scripts/release-changelog.py text eol=lf
+.github/scripts/release-gate.py text eol=lf
+.github/scripts/open-pages-pin-pr.py text eol=lf

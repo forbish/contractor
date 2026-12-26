@@ -39,7 +39,7 @@ def release_checks(value="@.github/release-checks.json"):
     """Read policy beside the trusted scripts, independent of the candidate worktree."""
     if value == "@.github/release-checks.json":
         root = Path(__file__).resolve().parents[1]
-        policy = root / ".github" / "release-checks.json"
+        policy = root / "release-checks.json"
         if policy.resolve() != policy or not policy.is_file():
             raise ValueError("missing or redirected .github/release-checks.json")
         value = policy.read_text(encoding="utf-8")

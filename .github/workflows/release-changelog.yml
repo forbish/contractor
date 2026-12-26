@@ -25,4 +25,4 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag }}
           CHANGELOG_PATH: ${{ inputs.changelog }}
-        run: python3 scripts/release-changelog.py check --tag "$RELEASE_TAG" --changelog "$CHANGELOG_PATH"
+        run: python3 .github/scripts/release-changelog.py check --tag "$RELEASE_TAG" --changelog "$CHANGELOG_PATH"

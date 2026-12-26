@@ -105,5 +105,5 @@ if __name__ == "__main__":
         require(mode == "publish" and os.environ["APP_SLUG"] == BOT
                 and os.environ["GITHUB_REPOSITORY"] == REPO
                 and os.environ["GITHUB_REF"] == "refs/heads/main", "Unexpected writer")
-        helper = runpy.run_path(str(ROOT / "scripts/open-pages-pin-pr.py"))
+        helper = runpy.run_path(str(ROOT / ".github/scripts/open-pages-pin-pr.py"))
         publish(helper, os.environ["GITHUB_SHA"], proposal(ROOT, Path(path) / "schema.json"))

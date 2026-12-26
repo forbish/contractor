@@ -49,6 +49,6 @@ jobs:
           RELEASE_CHECK_APP: ${{ inputs.app-id }}
           RELEASE_WAIT_SECONDS: ${{ inputs.wait-seconds }}
         run: >-
-          python3 -I ../.release-control/scripts/release-gate.py --tag "$RELEASE_TAG" --profile "$RELEASE_PROFILE"
+          python3 -I ../.release-control/.github/scripts/release-gate.py --tag "$RELEASE_TAG" --profile "$RELEASE_PROFILE"
           --repository "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
           --checks "$RELEASE_CHECKS" --app-id "$RELEASE_CHECK_APP" --wait-seconds "$RELEASE_WAIT_SECONDS"
