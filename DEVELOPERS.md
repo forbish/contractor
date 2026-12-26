@@ -9,6 +9,15 @@
 | [`default.json`](default.json) and [`examples/`](examples/)         | Renovate preset and workflow templates                  |
 | [`hosted/`](hosted/)                                              | Optional GitHub App writer for hosted Renovate PRs       |
 | [`site/`](site/) and [`tools/build-pages.py`](tools/build-pages.py) | Wizard and user manual on GitHub Pages                   |
+| [`assets/`](assets/) | Shared logo and GitHub App avatar |
+
+## Logo
+
+Edit [the SVG](assets/contractor.svg) and regenerate [the transparent PNG](assets/contractor.png) from the repository root with ImageMagick 7.1.2-29. Use the full square for every GitHub App. The wizard and favicon still use the SVG at `/contractor/contractor.svg`.
+
+```sh
+magick -background none -size 2048x2048 assets/contractor.svg -resize 1024x1024 -strip -define png:exclude-chunks=date,time PNG32:assets/contractor.png
+```
 
 ## Hosted PR completion
 
