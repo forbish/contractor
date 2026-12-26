@@ -1,10 +1,12 @@
 """Exercise the composite Action shell against an isolated consumer and HTTP source."""
 
 import hashlib
+from io import BytesIO
 import json
 import os
 import subprocess
 import sys
+from zipfile import ZipFile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -89,6 +91,17 @@ def test_action_operations(tmp_path):
             manifest.write_text(json.dumps(config))
             run("sync")
             assert target.read_bytes() == payload
+            run(default)
+            archive = BytesIO()
+            with ZipFile(archive, "w") as zip_file:
+                zip_file.writestr("dist/tool", b"extracted")
+                zip_file.writestr("unwanted", b"skip")
+            payload = archive.getvalue()
+            file.pop("digest")
+            file.update(archiveMember="dist/tool", archiveDigest="sha256:" + hashlib.sha256(payload).hexdigest())
+            manifest.write_text(json.dumps({"vendors": [vendor]}))
+            run("sync")
+            assert target.read_bytes() == b"extracted" and not (consumer / "unwanted").exists()
             run(default)
         finally:
             server.shutdown()

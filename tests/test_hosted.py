@@ -4,6 +4,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import zipfile
 from io import BytesIO
 from pathlib import Path
 
@@ -229,6 +230,39 @@ def test_legacy_tagged_executable(tmp_path, matches):
         with pytest.raises(writer.cli.DriftError):
             pilot.run()
         assert pilot.tip() == pilot.head and len(pilot.calls) == 1
+
+
+def test_release_archive_completion_and_refusal(tmp_path):
+    def bundle(data):
+        stream = BytesIO()
+        with zipfile.ZipFile(stream, "w") as archive:
+            archive.writestr("dist/tool", data)
+            archive.writestr("unselected", b"extra")
+        return stream.getvalue()
+
+    source = vendor()
+    source["datasource"] = "github-releases"
+    source["fetch"] = dict(type="github-release-asset", repo="example/tools", asset="tools.zip")
+    member = dict(target="bin/tool", archiveMember="dist/tool", executable=True,
+                  archiveDigest=digest(bundle(b"old")), digest=digest(b"old"),
+                  digestSource="https://github.com/example/tools/releases/download/v1/tools.zip#member=dist/tool")
+    source["files"] = [member]
+    old = json.dumps({"vendors": [source]}).encode()
+    pilot = Pilot(tmp_path, old, old.replace(b'"v1"', b'"v2"'),
+                  {"bin/tool": (b"old", 0o755), "bin/local": (b"keep", 0o644)})
+    pilot.download = lambda _: BytesIO(b"bad archive")
+    with pytest.raises(writer.cli.SyncError, match="archive"):
+        pilot.run()
+    assert pilot.tip() == pilot.head
+    new = bundle(b"new")
+    pilot.download = lambda _: BytesIO(new)
+    pilot.run()
+    assert git(tmp_path, "diff", "--name-only", pilot.head, BRANCH).splitlines() == [str(MANIFEST), "bin/tool"]
+    assert git(tmp_path, "show", BRANCH + ":bin/tool") == "new"
+    assert git(tmp_path, "ls-tree", BRANCH, "bin/tool").startswith("100755")
+    updated = json.loads(git(tmp_path, "show", f"{BRANCH}:{MANIFEST}"))["vendors"][0]["files"][0]
+    assert updated["digest"] == digest(b"new") and updated["archiveDigest"] == digest(new)
+    assert updated["digestSource"].endswith("/v2/tools.zip#member=dist/tool")
 
 
 def test_grouped_pins_and_excluded_entries(tmp_path):

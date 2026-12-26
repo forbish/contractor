@@ -15,6 +15,7 @@ Contractor is a Renovate extension for keeping files from third-party vendors up
 | What you need                 | What Renovate tracks         | What Contractor copies                 |
 | ----------------------------- | ---------------------------- | -------------------------------------- |
 | A file from a GitHub release  | Release version              | A named release attachment             |
+| Files inside a ZIP, tar or tar.gz | The enclosing source's pin | Only the named members, each at its own destination |
 | A file in a GitHub repository | Git tag or published release | A path in the source tree at that tag  |
 | A file from a moving branch   | Commit SHA of a Git ref      | A path at the pinned commit            |
 | A file at a fixed URL         | Optional scheduled SHA-256 check | Review changed bytes before syncing |
@@ -40,6 +41,29 @@ The default is `check`. Only `sync` writes to the working tree. It never commits
 | `sync` | Apply changes to a trusted checkout. Reject changed checksums unless the GitHub source changed. |
 
 [Choose an operation and review checksum changes](https://forbish.github.io/contractor/guide.html#operations)
+
+### Copy selected files from an archive
+
+Use a CLI and Actions revision that includes archive support. Versions through 1.0.19 do not understand member selection. An older client can copy the entire download to a member's destination.
+
+```json
+{
+  "vendors": [{
+    "id": "tools",
+    "depName": "example/tools",
+    "datasource": "github-releases",
+    "versioning": "semver",
+    "currentValue": "v1.2.3",
+    "fetch": {"type": "github-release-asset", "repo": "example/tools", "asset": "tools.tar.gz"},
+    "files": [
+      {"archiveMember": "dist/run", "target": "bin/run", "executable": true},
+      {"archiveMember": "dist/schema.json", "target": "schemas/tools.json"}
+    ]
+  }]
+}
+```
+
+Each `archiveMember` names one regular file. Use exact paths with forward slashes. Contractor downloads the archive once per vendor URL, records its `archiveDigest` and checks each output against its own `digest`. For a fixed URL, supply the verified `archiveDigest` before the first sync. Use `--plan` to review changes and `--strict` to apply them. See the [archive rules and limits](site/guide.html#archives).
 
 ## How updates flow
 

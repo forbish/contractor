@@ -155,6 +155,27 @@ test('exports a versionless direct URL with a checksum and no Renovate config', 
   assert.throws(() => generateFiles({ ...input, sourceType: 'url-files', url: 'https://example.com/file', digest: 'wrong' }, templates), { field: 'digest' });
 });
 
+test('groups selected release members and keeps URL archive hashes distinct', () => {
+  const available = { ...templates, archiveSupport: true };
+  const opts = { ...input, sourceType: 'github-release-asset', asset: 'tools.zip', archiveMember: 'dist/tool' };
+  assert.throws(() => generateFiles(opts, templates), { field: 'archiveMember' });
+  const first = addFile({ vendors: [] }, opts);
+  const both = addFile(first, { ...opts, target: 'config', archiveMember: 'etc/config' });
+  assert.equal(both.vendors.length, 1);
+  assert.deepEqual(both.vendors[0].files.map(f => f.archiveMember), ['dist/tool', 'etc/config']);
+  for (const archiveMember of ['../tool', '/tool', 'a//b', 'tool/*', 'C:/tool']) {
+    assert.throws(() => generateFiles({ ...opts, archiveMember }, available), { field: 'archiveMember' });
+  }
+  const fixed = generateFiles({ ...opts, sourceType: 'url-files', url: 'https://example.org/file.tgz',
+    digest: 'b'.repeat(64) }, available);
+  const manifest = importManifest({ vendors: [] }, fixed['.github/contractor.json5']);
+  const file = manifest.vendors[0].files[0];
+  assert.equal(file.archiveDigest, 'sha256:' + 'b'.repeat(64));
+  assert.equal(file.digest, undefined);
+  delete file.archiveDigest;
+  assert.throws(() => importManifest({ vendors: [] }, JSON.stringify(manifest)));
+});
+
 test('exports a GitHub commit pin for a reference without a release version', () => {
   const commit = 'a'.repeat(40);
   const files = generateFiles({

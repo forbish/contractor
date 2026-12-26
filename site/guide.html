@@ -406,6 +406,46 @@ python3 tools/sync-vendored.py --check</code></pre>
           behaviour and refreshes checksums automatically.
         </p>
       </section>
+      <section aria-labelledby="archives">
+        <h2 id="archives">Select files from an archive</h2>
+        <p>
+          Use an archive-aware CLI and Action together. Versions through 1.0.19 may copy the
+          whole download to the destination. Upgrade every writer and drift check before adding
+          <code>archiveMember</code>. Leave the field out to keep an archive intact.
+        </p>
+        <p>
+          For a release attachment, repository file or direct URL, enter a path such as
+          <code>dist/tool</code> in the optional archive field. Add one entry per destination.
+          Match exact, case-sensitive paths with forward slashes. A leading <code>./</code> on an
+          archive entry is ignored. Directories, links, wildcard selectors, missing members
+          and duplicate matches cannot be selected. Only the declared targets are published.
+          Set <code>executable</code> explicitly for scripts.
+        </p>
+        <pre><code>"files": [
+  {"archiveMember": "dist/tool", "target": "bin/tool", "executable": true},
+  {"archiveMember": "docs/schema.json", "target": "schemas/tool.json"}
+]</code></pre>
+        <p>
+          The SHA-256 of the whole download is <code>archiveDigest</code>. For a fixed URL,
+          supply this value with the <code>sha256:</code> prefix on each selected file.
+          The wizard uses the download checksum for this field. Polling and publisher checks
+          compare the archive. The first sync records a separate <code>digest</code> for the
+          extracted bytes. Later drift checks use that digest offline.
+        </p>
+        <p>
+          Strict sync rejects a changed archive at the same source even if the selected files
+          are identical. Review <code>--plan</code>, independently verify the replacement
+          archive and member hashes, then update the affected pins together. A changed GitHub
+          version can refresh both hashes. Hosted completion still requires a pin-only PR
+          and targets outside <code>.github</code>.
+        </p>
+        <p>
+          Supported formats are stored or deflated ZIP, tar and gzip-compressed tar.
+          Each archive is limited to 64 MiB downloaded, 10,000 entries, 32 MiB per selected
+          file and 128 MiB of selected data. A decompressed tar stream is limited to 128 MiB
+          including skipped files. Scheduled URL checks retain their separate download limit.
+        </p>
+      </section>
       <section aria-labelledby="check-urls">
         <h2 id="check-urls">Watch fixed URLs</h2>
         <p>

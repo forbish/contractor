@@ -168,7 +168,7 @@ class Repository:
                 )
                 require(
                     (item.digest is None and not item.digest_source)
-                    or (item.digest and item.digest_source == item.url),
+                    or (item.digest and item.digest_source == item.provenance),
                     "Stale base provenance",
                 )
                 mode, content = self.read(base, path)

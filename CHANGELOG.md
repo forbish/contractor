@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Select exact regular files from ZIP, tar and tar.gz downloads with `archiveMember`. Review archive and member SHA-256 values separately in plans, strict sync and hosted Renovate completion. Upgrade the CLI and Actions together before using archive entries.
+
 ## [1.0.19]
 
 <!-- vendored-release-source: 0a65d2a12a04e1401c620fc4ad26399e0143b6fa -->

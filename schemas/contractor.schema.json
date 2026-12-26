@@ -155,7 +155,7 @@
                 "items": {
                   "allOf": [
                     {
-                      "required": ["url", "digest"]
+                      "required": ["url"]
                     }
                   ]
                 }
@@ -232,6 +232,16 @@
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
         },
+        "archiveMember": {
+          "description": "Exact relative file name inside a ZIP, tar or tar.gz download.",
+          "type": "string",
+          "pattern": "^(?!.*(?:^|/)\\.{1,2}(?:/|$))[^/\\\\:*?\\[\\]\\u0000-\\u001f]+(?:/[^/\\\\:*?\\[\\]\\u0000-\\u001f]+)*$"
+        },
+        "archiveDigest": {
+          "description": "SHA-256 of the complete archive. Required for fixed URLs. digest covers the selected file.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
         "checksumUrl": {
           "description": "HTTPS publisher SHA-256 file for fixed URL polling.",
           "type": "string",
@@ -257,12 +267,14 @@
           "type": "boolean"
         }
       },
-      "dependentRequired": { "digestSource": ["digest"], "maxCheckBytes": ["url"], "checksumUrl": ["url"] },
+      "dependentRequired": { "digestSource": ["digest"], "maxCheckBytes": ["url"], "checksumUrl": ["url"], "archiveDigest": ["archiveMember"] },
       "allOf": [
         {
           "if": { "required": ["url"] },
           "then": {
-            "required": ["digest"],
+            "if": { "required": ["archiveMember"] },
+            "then": { "required": ["archiveDigest"] },
+            "else": { "required": ["digest"] },
             "properties": { "source": false, "digestSource": false }
           }
         },

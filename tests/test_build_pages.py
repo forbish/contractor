@@ -49,6 +49,9 @@ def test_pages_build_is_standalone(tmp_path: Path, published_ref: str | None) ->
     assert release_tag is not None and release_ref is not None
     assert action_pin[1] == (published_ref or release_ref[1])
     assert config["cliTag"] == release_tag[1]
+    assert config["archiveSupport"] == bool(
+        published_ref or tuple(map(int, release_tag[1][1:].split("."))) > (1, 0, 19)
+    )
     if published_ref or tuple(map(int, release_tag[1][1:].split("."))) > (1, 0, 15):
         assert f"forbish/contractor/hosted@{action_pin[1]}" in config["hostedWorkflow"]
         assert "CONTRACTOR_REF" not in config["hostedWorkflow"]
