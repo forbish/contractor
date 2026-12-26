@@ -5,7 +5,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CHANGELOG = runpy.run_path(str(ROOT / "scripts/release-changelog.py"))
+CHANGELOG = runpy.run_path(str(ROOT / ".github/scripts/release-changelog.py"))
 PROMOTION = runpy.run_path(str(ROOT / "tools/promote-release.py"))
 
 

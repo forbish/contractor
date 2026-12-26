@@ -53,7 +53,7 @@ def checkout_file(path):
 
 
 def release_helper(name):
-    return runpy.run_path(str(ROOT / "scripts" / name))
+    return runpy.run_path(str(ROOT / ".github/scripts" / name))
 
 
 def put_pr(branch, title, description, files, app, automerge=False):

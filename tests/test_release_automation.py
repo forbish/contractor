@@ -152,7 +152,7 @@ def test_release_tag_never_replaces_an_existing_reservation(context, monkeypatch
 def test_patch_preparation_sets_version_and_checks_numbered_notes(context, monkeypatch, pending):
     state, files = context
     files["CHANGELOG.md"] = f"# Changelog\n\n## [Unreleased]\n\n{pending}\n\n## [1.0.1]\n\n- Initial fix\n"
-    monkeypatch.setitem(state, "release_helper", lambda name: runpy.run_path(str(ROOT / "scripts" / name)))
+    monkeypatch.setitem(state, "release_helper", lambda name: runpy.run_path(str(ROOT / ".github/scripts" / name)))
     monkeypatch.setitem(state, "api", lambda _path, _payload: {"body": "## What's Changed\n- An ordinary fix"})
     proposed = AUTOMATION["release_files"]("v1.0.2", PREVIOUS, SHA)
     assert set(proposed) == {"CHANGELOG.md", CLI}
