@@ -10,7 +10,7 @@
         {
           "url": "https://docs.renovatebot.com/renovate-schema.json",
           "target": ".github/renovate-schema.json",
-          "digest": "sha256:be1689906b37f391789df5e93d0760dc0800af72b98dbdf5e7b95ca74732c5d5"
+          "digest": "sha256:ac9fe4360526af2f69d47d7f55b51952ba555f9b8b54fe22837fd6fcb948eea9"
         }
       ]
     },
