@@ -1,12 +1,16 @@
-# <img src="assets/contractor.svg" width="36" height="36" align="absmiddle" alt=""> Contractor
+<p align="center">
+  <img src="assets/readme-banner.jpg" width="320" alt="">
+</p>
 
-**Renovate tracks the versions. Contractor delivers the files.**
-
-Contractor is a Renovate extension for keeping files from third-party vendors up to date in your repository. Use it when you need a single script, schema or configuration file and would otherwise copy it by hand.
+# Contractor
 
 [![CI](https://github.com/forbish/contractor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/forbish/contractor/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/forbish/contractor)](https://github.com/forbish/contractor/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+**Renovate tracks the versions. Contractor delivers the files.**
+
+Contractor is a Renovate extension for keeping files from third-party vendors up to date in your repository. Use it when you need a single script, schema or configuration file and would otherwise copy it by hand.
 
 [Setup wizard](https://forbish.github.io/contractor/) · [User manual](https://forbish.github.io/contractor/guide.html) · [Developer guide](DEVELOPERS.md)
 
