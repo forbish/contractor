@@ -278,6 +278,14 @@ python3 tools/sync-vendored.py --check</code></pre>
 
         <h3 id="hosted-writer">Complete a hosted PR automatically</h3>
         <p>
+          On a public GitHub repository, open <strong>Settings → Actions → Policies</strong>
+          and create an active policy. Include the exact workflow path
+          <code>.github/workflows/contractor-complete.yml</code>, enable <strong>Restrict events</strong>
+          and allow <code>pull_request_target</code>. GitHub blocks that event by default on
+          public repositories. Keep this policy scoped to the completion workflow.
+          <a href="https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target">GitHub’s event policy</a>
+        </p>
+        <p>
           Renovate updates the pin. The optional writer adds the files and SHA-256 values in
           one more commit on the same PR. Keep drift checks and require CI on the new head.
         </p>
