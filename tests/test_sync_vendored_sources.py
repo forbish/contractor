@@ -1878,6 +1878,7 @@ def test_write_bootstrap_creates_files(tmp_path: Path) -> None:
     assert "github>forbish/contractor" in renovate.read_text()
     assert "postUpgradeTasks" not in renovate.read_text()
     workflow_text = workflow.read_text()
+    assert "\n    timeout-minutes: 5\n" in workflow_text
     assert re.search(r"uses: forbish/contractor@[0-9a-f]{40}\b", workflow_text)
     assert "tools/sync-vendored.py" not in workflow_text
 

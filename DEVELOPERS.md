@@ -1,5 +1,11 @@
 # Developing Contractor
 
+## Working on issues
+
+Use [GitHub Issues](docs/agents/issue-tracker.md) and the [triage labels](docs/agents/triage-labels.md)
+to track work. Read [AGENTS.md](AGENTS.md) and the [domain guidance](docs/agents/domain.md)
+before starting work with the engineering skills.
+
 ## Project layout
 
 | Path                                                                | Purpose                                                  |

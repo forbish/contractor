@@ -2,6 +2,45 @@
 
 ## [Unreleased]
 
+## [1.0.23]
+
+<!-- vendored-release-source: bbba5921a635979b575a57cab0c2302268509fcb -->
+
+- Include the changes through [bbba592](https://github.com/forbish/contractor/compare/v1.0.22...bbba5921a635979b575a57cab0c2302268509fcb).
+
+
+
+
+### Other Changes
+* Promote Contractor v1.0.22 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/72
+* Document the Matt Pocock engineering skills setup by @forbish in https://github.com/forbish/contractor/pull/75
+
+## [1.0.22]
+
+<!-- vendored-release-source: 1d092f7facdc7c7ba6b6cafa6cd4f90b5c5ef71d -->
+
+- Include the changes through [1d092f7](https://github.com/forbish/contractor/compare/v1.0.21...1d092f7facdc7c7ba6b6cafa6cd4f90b5c5ef71d).
+
+
+
+
+### Other Changes
+* Promote Contractor v1.0.21 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/69
+* Bound Contractor drift checks in generated workflows by @forbish in https://github.com/forbish/contractor/pull/70
+
+## [1.0.21]
+
+<!-- vendored-release-source: d56ceafbf37c64d127233b65a193f9e083e66723 -->
+
+- Include the changes through [d56ceaf](https://github.com/forbish/contractor/compare/v1.0.20...d56ceafbf37c64d127233b65a193f9e083e66723).
+
+
+
+
+### Other Changes
+* Promote Contractor v1.0.20 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/65
+* Move managed release helpers and their callers to .github/scripts by @forbish in https://github.com/forbish/contractor/pull/66
+
 ## [1.0.20]
 
 <!-- vendored-release-source: cab5431061a3a9da3cf90dee80018e468549bca0 -->
@@ -243,7 +282,10 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.20...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.23...HEAD
+[1.0.23]: https://github.com/forbish/contractor/compare/v1.0.22...v1.0.23
+[1.0.22]: https://github.com/forbish/contractor/compare/v1.0.21...v1.0.22
+[1.0.21]: https://github.com/forbish/contractor/compare/v1.0.20...v1.0.21
 [1.0.20]: https://github.com/forbish/contractor/compare/v1.0.19...v1.0.20
 [1.0.19]: https://github.com/forbish/contractor/compare/v1.0.18...v1.0.19
 [1.0.18]: https://github.com/forbish/contractor/compare/v1.0.17...v1.0.18
