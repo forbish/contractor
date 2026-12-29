@@ -4,7 +4,18 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+# Local environment and credentials. Commit only sanitized examples.
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.*.sample
+!.env.template
+!.env.*.template
+
 # OS
 .DS_Store
+Thumbs.db
 
 node_modules/
