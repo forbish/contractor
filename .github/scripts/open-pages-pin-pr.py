@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import hashlib
 import json
 import re
 import runpy
@@ -23,18 +24,39 @@ def api(endpoint, payload=None):
     return json.loads(gh(*args, payload=payload))
 
 
-def open_generated_pr(repo, default_branch, base, slug, branch, title, body, files, automerge):
+def file_tree(prefix, oid):
+    result = api(f"{prefix}/git/trees/{oid}?recursive=1")
+    if result["truncated"] or result["sha"] != oid:
+        raise ValueError("need the complete generated tree")
+    return {entry["path"]: (entry["mode"], entry["sha"])
+            for entry in result["tree"] if entry["type"] != "tree"}
+
+
+def check_generated_commit(prefix, sha, base, bot, files):
+    commit = api(f"{prefix}/commits/{sha}")
+    if (commit["sha"] != sha or [parent["sha"] for parent in commit["parents"]] != [base]
+            or (commit.get("author") or {}).get("login") != bot
+            or commit["commit"]["verification"]["verified"] is not True):
+        raise ValueError("unexpected work on generated branch; review before retrying")
+    expected = file_tree(prefix, api(f"{prefix}/git/commits/{base}")["tree"]["sha"])
+    # Git blob IDs cover the exact UTF-8 bytes even above the Contents API's inline limit.
+    for path, text in files.items():
+        mode, old = expected.get(path, ("100644", None))
+        content = text.encode()
+        oid = hashlib.sha1(f"blob {len(content)}\0".encode() + content, usedforsecurity=False).hexdigest()
+        if mode not in ("100644", "100755") or old == oid:
+            raise ValueError(f"unexpected generated target {path}")
+        expected[path] = mode, oid
+    if file_tree(prefix, commit["commit"]["tree"]["sha"]) != expected:
+        raise ValueError("generated tree differs from expected files or modes")
+
+
+def open_generated_pr(repo, default_branch, base, slug, branch, title, body, files, automerge, *, before_queue=None):
     prefix = f"repos/{repo}"
     src = f"{repo.split('/')[0]}:{branch}"
     bot = f"{slug}[bot]"
     if api(f"{prefix}/branches/{quote(default_branch, safe='')}")["commit"]["sha"] != base:
         raise ValueError("the default branch advanced; dispatch again")
-
-    def check_files(sha):
-        for path, value in files.items():
-            blob = api(f"{prefix}/contents/{quote(path)}?ref={sha}")
-            if base64.b64decode(blob["content"]).decode("utf-8") != value:
-                raise ValueError(f"unexpected contents in {path}; review the generated branch")
 
     filters = urlencode({"state": "open", "base": default_branch, "head": src})
     matches = api(f"{prefix}/pulls?{filters}")
@@ -42,10 +64,6 @@ def open_generated_pr(repo, default_branch, base, slug, branch, title, body, fil
         if len(matches) != 1 or matches[0]["user"]["login"] != bot:
             raise ValueError("unexpected open generated PR")
         pr = matches[0]
-        changed = api(f"{prefix}/pulls/{pr['number']}/files?per_page=100")
-        if {file["filename"] for file in changed} != files.keys():
-            raise ValueError("unexpected file list on the existing generated PR")
-        check_files(pr["head"]["sha"])
     else:
         ref = f"refs/heads/{branch}"
         refs = api(f"{prefix}/git/matching-refs/heads/{branch}")
@@ -62,21 +80,32 @@ def open_generated_pr(repo, default_branch, base, slug, branch, title, body, fil
                 "fileChanges": {"additions": additions},
             }
             result = api("graphql", {"query": query, "variables": {"input": change}})
-            if not result.get("data", {}).get("createCommitOnBranch"):
+            created = result.get("data", {}).get("createCommitOnBranch")
+            if not created or not re.fullmatch("[0-9a-f]{40}", created["commit"]["oid"]):
                 raise ValueError("GitHub did not create the generated commit")
-        else:
-            commit = api(f"{prefix}/commits/{existing}")
-            if (
-                [parent["sha"] for parent in commit["parents"]] != [base]
-                or (commit.get("author") or {}).get("login") != bot
-                or not commit["commit"]["verification"]["verified"]
-                or {file["filename"] for file in commit["files"]} != files.keys()
-            ):
-                raise ValueError("unexpected work on generated branch; review before retrying")
-            check_files(existing)
+            existing = created["commit"]["oid"]
+        check_generated_commit(prefix, existing, base, bot, files)
         pr = api(f"{prefix}/pulls", {"title": title, "body": body, "base": default_branch, "head": branch})
+        if pr["head"]["sha"] != existing:
+            raise ValueError("generated branch changed before the PR opened")
+    number, head = pr["number"], pr["head"]["sha"]
+
+    def check_pr(row):
+        if (row["number"] != number or row["state"] != "open" or row["user"]["login"] != bot
+                or row["base"]["repo"]["full_name"] != repo or row["base"]["ref"] != default_branch
+                or row["head"]["repo"]["full_name"] != repo or row["head"]["ref"] != branch
+                or row["head"]["sha"] != head or (automerge and row["draft"])):
+            raise ValueError("unexpected generated PR identity, state or head")
+
+    check_pr(pr)
+    check_generated_commit(prefix, head, base, bot, files)
     if automerge:
-        gh("pr", "merge", str(pr["number"]), "-R", repo, "--auto", "--squash", "--match-head-commit", pr["head"]["sha"])
+        if before_queue:
+            before_queue()
+        if api(f"{prefix}/branches/{quote(default_branch, safe='')}")["commit"]["sha"] != base:
+            raise ValueError("the default branch advanced before automerge")
+        check_pr(api(f"{prefix}/pulls/{number}"))
+        gh("pr", "merge", str(number), "-R", repo, "--auto", "--squash", "--match-head-commit", head)
     print(pr["html_url"])
 
 

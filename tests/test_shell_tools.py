@@ -182,3 +182,29 @@ def test_release_verifier_uses_same_attestation_identity(tmp_path, monkeypatch, 
         "--source-ref", "refs/tags/v1.2.3",
         *(["--bundle", "attestation.json"] if with_bundle else []),
     ]
+
+
+def test_upgrade_preserves_working_cli_until_wire_succeeds(tmp_path, monkeypatch):
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    fake_command(tools, "curl", "cat candidate\n")
+    monkeypatch.setenv("PATH", str(tools) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setenv("VENDORED_REF", "fixture")
+    monkeypatch.setenv("VENDORED_REPLACE", "1")
+    installed = tools / "sync-vendored.py"
+    released = os.environ.get("RELEASED_CLI")
+    prior = Path(released).read_bytes() if released else b"#!/usr/bin/env python3\nprint('previous')\n"
+    installed.write_bytes(prior)
+    installed.chmod(0o755)
+    version = subprocess.check_output([installed, "--version"], cwd=tmp_path)
+    candidate = tmp_path / "candidate"
+    candidate.write_bytes(b"#!/usr/bin/env python3\nimport sys\nsys.exit('--wire' in sys.argv)\n")
+    command = ["sh", str(ROOT / "install.sh")]
+    assert subprocess.run(command, cwd=tmp_path).returncode != 0
+    assert installed.read_bytes() == prior
+    assert subprocess.check_output([installed, "--version"], cwd=tmp_path) == version
+    assert not list(tools.glob(".sync-vendored.*"))
+    candidate.write_bytes((ROOT / "tools/sync-vendored.py").read_text(encoding="utf-8").encode())
+    subprocess.run(command, cwd=tmp_path, check=True)
+    assert installed.read_bytes() == candidate.read_bytes()
+    subprocess.run([installed, "--version"], cwd=tmp_path, check=True)

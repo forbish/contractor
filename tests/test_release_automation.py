@@ -1,4 +1,5 @@
 import runpy
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -117,7 +118,7 @@ def test_promotion_only_diff_does_not_hide_other_merged_changes(monkeypatch):
 
     def git(*args):
         if args[0] == "show":
-            return baseline[args[1].split(":", 1)[1]]
+            return (actual if args[1].startswith(SHA) else baseline)[args[1].split(":", 1)[1]]
         if args[0] == "rev-list":
             return SHA
         assert args == ("diff", "--name-only", f"{PREVIOUS}..{SHA}")
@@ -154,10 +155,12 @@ def test_patch_preparation_sets_version_and_checks_numbered_notes(context, monke
     files["CHANGELOG.md"] = f"# Changelog\n\n## [Unreleased]\n\n{pending}\n\n## [1.0.1]\n\n- Initial fix\n"
     monkeypatch.setitem(state, "release_helper", lambda name: runpy.run_path(str(ROOT / ".github/scripts" / name)))
     monkeypatch.setitem(state, "api", lambda _path, _payload: {"body": "## What's Changed\n- An ordinary fix"})
+    monkeypatch.setenv("PARSER_NOTE", "- Update json-five 1.1.1 to 1.1.2 (#123).")
     proposed = AUTOMATION["release_files"]("v1.0.2", PREVIOUS, SHA)
     assert set(proposed) == {"CHANGELOG.md", CLI}
     assert AUTOMATION["cli_version"](proposed[CLI]) == "v1.0.2"
     if not pending:
+        assert "json-five 1.1.1 to 1.1.2 (#123)" in proposed["CHANGELOG.md"]
         assert f"...{SHA}" in proposed["CHANGELOG.md"]
     expected = pending or "- An ordinary fix"
     assert expected in proposed["CHANGELOG.md"]
@@ -219,3 +222,49 @@ def test_tag_reservation_reports_a_racing_main_update(context, monkeypatch):
     with pytest.raises(ValueError, match="main advanced during reservation"):
         AUTOMATION["publish_tag"]("v1.0.2", SHA)
     assert mutations == [{"ref": "refs/tags/v1.0.2", "sha": SHA}]
+
+
+def test_parser_evidence_only_for_isolated_updates(monkeypatch):
+    note = AUTOMATION["dependency_note"]
+    state = note.__globals__
+    old = "b" * 40
+    pr = dict(merged_at="today", merge_commit_sha=SHA, user=dict(id=29139614))
+    monkeypatch.setitem(state, "api", lambda _: [pr])
+    monkeypatch.setitem(state, "has_release_changes", lambda *_: False)
+    versions = {old: "1.1.1", SHA: "1.1.2"}
+
+    def git(command, *args):
+        if command == "diff":
+            return "requirements.txt\n"
+        if command == "show":
+            return f"ruamel.yaml==0.19.1\njson-five=={versions[args[0].split(':')[0]]}\n"
+        return old
+
+    def assess(**kwargs):
+        assert kwargs["workflow"] == ".github/workflows/ci.yml" and kwargs["job"] == "test"
+        return dict(verdict="qualified", pr=123, delta=kwargs["delta"](old, SHA))
+
+    reader = dict(RENOVATE=29139614, assess=assess)
+    monkeypatch.setitem(state, "git", git)
+    monkeypatch.setitem(state, "release_helper", lambda _: reader)
+    assert "json-five 1.1.1 to 1.1.2 (#123)" in note(SHA, PREVIOUS)
+    def missing(*args):
+        raise subprocess.CalledProcessError(128, args)
+
+    monkeypatch.setitem(state, "git", missing)
+    monkeypatch.setitem(state, "gh", lambda *args: git("show", args[-1].split("=")[1] + ":requirements.txt"))
+    assert state["parser_delta"](old, SHA) == [("CLI", "json-five", "1.1.1", "1.1.2")]
+    monkeypatch.setitem(state, "git", git)
+    versions[SHA] = "1.1.2 --extra"
+    with pytest.raises(ValueError, match="format"):
+        note(SHA, PREVIOUS)
+    reader["assess"] = lambda **_: dict(verdict="blocked", reason="missing check")
+    with pytest.raises(ValueError, match="missing check"):
+        note(SHA, PREVIOUS)
+    pr.update(user=dict(id=42), head=dict(ref="human"))
+    assert note(SHA, PREVIOUS) == ""
+    pr["head"]["ref"] = "pr-repair/77"
+    with pytest.raises(ValueError, match="missing check"):
+        note(SHA, PREVIOUS)
+    monkeypatch.setitem(state, "has_release_changes", lambda *_: True)
+    assert note(SHA, PREVIOUS) == ""
