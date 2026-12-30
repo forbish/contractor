@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.27]
+
+<!-- vendored-release-source: 75b35023447149dfb8130743afeeb3fa6dded189 -->
+
 - Keep the previous CLI installed if an upgrade fails during setup.
 - Verify parser updates against the tested pull request and check published files against the release build.
 
@@ -325,7 +329,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.26...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.27...HEAD
+[1.0.27]: https://github.com/forbish/contractor/compare/v1.0.26...v1.0.27
 [1.0.26]: https://github.com/forbish/contractor/compare/v1.0.25...v1.0.26
 [1.0.25]: https://github.com/forbish/contractor/compare/v1.0.24...v1.0.25
 [1.0.24]: https://github.com/forbish/contractor/compare/v1.0.23...v1.0.24
