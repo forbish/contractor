@@ -109,7 +109,10 @@ def release_files(tag, previous, sha):
     })["body"]
     prepared = contract["prepare"](changelog, tag, previous, REPO, f"{pending}\n\n{notes}")
     heading = next(h for h in contract["sections"](prepared) if h[1] == tag[1:])
-    prepared = prepared[:heading.end()] + f"\n\n{source_marker(sha)}" + prepared[heading.end():]
+    marker = source_marker(sha)
+    if note := os.environ.get("PARSER_NOTE"):
+        marker += "\n\n" + note
+    prepared = prepared[:heading.end()] + f"\n\n{marker}" + prepared[heading.end():]
     new_cli = re.sub(r'^__version__ = ".*"$', f'__version__ = "{tag[1:]}"', cli, count=1, flags=re.M)
     return {CHANGELOG: prepared, CLI: new_cli}
 
@@ -213,7 +216,58 @@ def has_release_changes(previous, sha):
         return True
     old_pins = {path: git("show", f"{previous}:{path}") for path in paths}
     new_pins = promotion["promotion"](previous, git("rev-list", "-1", previous).strip(), old_pins)
-    return any(checkout_file(path) != new_pins.get(path) for path in paths)
+    return any(git("show", f"{sha}:{path}") != new_pins.get(path) for path in paths)
+
+
+def parser_versions(ref):
+    versions = {}
+    try:
+        requirements = git("show", f"{ref}:requirements.txt")
+    except subprocess.CalledProcessError:
+        # A repaired PR's original Renovate commit may be outside the checkout.
+        requirements = gh("api", "-H", "Accept: application/vnd.github.raw+json",
+                          f"{MAIN}/contents/requirements.txt?ref={ref}")
+    for line in requirements.splitlines():
+        match = re.fullmatch(r"(ruamel\.yaml|json-five)==([0-9]+(?:\.[0-9]+){1,3})", line)
+        if not match or match[1] in versions:
+            raise ValueError("Review changes to the parser dependency format")
+        versions[match[1]] = match[2]
+    if versions.keys() != {"ruamel.yaml", "json-five"}:
+        raise ValueError("Review changed parser dependency set")
+    return versions
+
+
+def parser_delta(start, end):
+    before, after = parser_versions(start), parser_versions(end)
+    return [("CLI", name, before[name], after[name]) for name in sorted(before) if before[name] != after[name]]
+
+
+def dependency_note(source, previous):
+    parent = git("rev-parse", source + "^").strip()
+    paths = git("diff", "--name-only", parent, source).splitlines()
+    if "requirements.txt" not in paths:
+        return ""
+    # A batch needs the normal full release notes, not a single-PR attribution.
+    if has_release_changes(previous, parent):
+        return ""
+    reader = release_helper("dependency-evidence.py")
+    prs = api(f"{MAIN}/commits/{source}/pulls?per_page=100")
+    pr, = [p for p in prs if p["merged_at"] and p["merge_commit_sha"] == source]
+    if pr["user"]["id"] != reader["RENOVATE"] and not pr["head"]["ref"].startswith("pr-repair/"):
+        return ""
+    if paths != ["requirements.txt"]:
+        return ""  # Mixed product changes use the existing full release path.
+    result = reader["assess"](
+        api=lambda path: api(f"{MAIN}/{path}"), repo_id=1497851691, branch="main",
+        source=source, previous=git("rev-list", "-1", previous).strip(),
+        workflow=".github/workflows/ci.yml", job="test", delta=parser_delta,
+        repair_authors=[int(v) for v in os.environ.get("REPAIR_AUTHORS", "").split()],
+    )
+    if result["verdict"] != "qualified":
+        raise ValueError("Review parser update: " + result["reason"])
+    print(json.dumps(result, sort_keys=True))
+    changes = ", ".join(f"{name} {old} to {new}" for _, name, old, new in result["delta"])
+    return f"- Update manifest parsers: {changes} (#{result['pr']})."
 
 
 def plan_release(app, sha):
@@ -304,8 +358,10 @@ def main():
             plan = plan_release(app, sha)
             if plan:
                 operation, tag = plan
+                source = git("rev-parse", sha + "^").strip() if operation == "tag" else sha
+                note = dependency_note(source, latest_release())
                 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                    output.write(f"operation={operation}\ntag={tag}\nsha={sha}\n")
+                    output.write(f"parser_note={note}\noperation={operation}\ntag={tag}\nsha={sha}\n")
         elif args.operation == "promote":
             promote(args.tag, app)
         else:

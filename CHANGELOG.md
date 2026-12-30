@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep the previous CLI installed if an upgrade fails during setup.
+- Verify parser updates against the tested pull request and check published files against the release build.
+
 ## [1.0.26]
 
 <!-- vendored-release-source: 1eac5188184904aab67b698f13f428c5834b1a32 -->

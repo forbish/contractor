@@ -74,6 +74,21 @@ Edit the Mermaid block under [How updates flow](README.md#how-updates-flow) to c
 
 ## Release maintenance
 
+The read-only plan checks isolated Renovate updates to the runtime parsers in
+`requirements.txt` against the signed merge, exact PR test run and previous
+immutable release. It repeats the check on the version commit’s parent before
+tagging. A replacement PR must use `pr-repair/<original-number>` and an author
+whose numeric GitHub ID is in the space-separated `REPAIR_AUTHORS` variable.
+Missing evidence stops that automatic patch. Human changes and batches keep
+the ordinary release path. A changed CLI pin alone is excluded only when it
+exactly matches the generated installer and Action promotion.
+
+The publisher compares both archives with Git before signing and downloads
+the published assets for a byte comparison before requesting promotion.
+A failed readback needs reconciliation of the existing release. Never move
+the tag to retry. Pages checks the live wizard against the deployed build.
+
+
 Routine Renovate digest, patch, and minor updates can auto-merge through the normal protected PR checks. Major dependency updates go through regular review. Every green merge to `main` builds and verifies the source archives.
 
 The release reconciler processes the current green `main` commit after CI and security. It prepares a patch release for reviewed manual changes and Renovate merges. The Release PR Bot updates the CLI version and numbered changelog in one signed PR with native auto-merge. Include user-facing notes under `Unreleased` when practical. To propose a larger product version explicitly, run **Release automation** with **prepare** and the intended stable tag, then review and merge the generated PR.
