@@ -119,8 +119,9 @@ jobs:
               run: |
                   for delay in 0 3 9 18; do
                       sleep "$delay"
-                      if gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/published" --clobber &&
-                          diff -qr dist "$RUNNER_TEMP/published"; then
+                      published=$(mktemp -d "$RUNNER_TEMP/published.XXXXXXXX")
+                      if gh release download "$GITHUB_REF_NAME" --dir "$published" &&
+                          diff -qr dist "$published"; then
                           exit 0
                       fi
                   done

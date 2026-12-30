@@ -100,8 +100,6 @@ def release_files(tag, previous, sha):
     changelog = checkout_file(CHANGELOG)
     review = f"https://github.com/{REPO}/compare/{previous}...{sha}"
     pending = f"- Include the changes through [{sha[:7]}]({review})."
-    if note := os.environ.get("PARSER_NOTE"):
-        pending += "\n" + note
     if current == tag:
         contract["check"](changelog, tag[1:])
         return {CHANGELOG: refresh_notes(changelog, tag, sha, contract, pending)}
@@ -111,7 +109,10 @@ def release_files(tag, previous, sha):
     })["body"]
     prepared = contract["prepare"](changelog, tag, previous, REPO, f"{pending}\n\n{notes}")
     heading = next(h for h in contract["sections"](prepared) if h[1] == tag[1:])
-    prepared = prepared[:heading.end()] + f"\n\n{source_marker(sha)}" + prepared[heading.end():]
+    marker = source_marker(sha)
+    if note := os.environ.get("PARSER_NOTE"):
+        marker += "\n\n" + note
+    prepared = prepared[:heading.end()] + f"\n\n{marker}" + prepared[heading.end():]
     new_cli = re.sub(r'^__version__ = ".*"$', f'__version__ = "{tag[1:]}"', cli, count=1, flags=re.M)
     return {CHANGELOG: prepared, CLI: new_cli}
 

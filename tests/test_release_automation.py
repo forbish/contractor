@@ -159,8 +159,8 @@ def test_patch_preparation_sets_version_and_checks_numbered_notes(context, monke
     proposed = AUTOMATION["release_files"]("v1.0.2", PREVIOUS, SHA)
     assert set(proposed) == {"CHANGELOG.md", CLI}
     assert AUTOMATION["cli_version"](proposed[CLI]) == "v1.0.2"
+    assert proposed["CHANGELOG.md"].count("json-five 1.1.1 to 1.1.2 (#123)") == 1
     if not pending:
-        assert "json-five 1.1.1 to 1.1.2 (#123)" in proposed["CHANGELOG.md"]
         assert f"...{SHA}" in proposed["CHANGELOG.md"]
     expected = pending or "- An ordinary fix"
     assert expected in proposed["CHANGELOG.md"]
