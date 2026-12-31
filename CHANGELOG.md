@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Bring the setup wizard and user manual together in one site, with shared navigation and light and dark themes.
+
 ## [1.0.27]
 
 <!-- vendored-release-source: 75b35023447149dfb8130743afeeb3fa6dded189 -->

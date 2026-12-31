@@ -1,0 +1,94 @@
+:root {
+  --ifm-color-primary: #003efa;
+  --ifm-color-primary-dark: #0038e1;
+  --ifm-color-primary-darker: #0035d5;
+  --ifm-color-primary-darkest: #002baf;
+  --ifm-color-primary-light: #174fff;
+  --ifm-color-primary-lighter: #2358ff;
+  --ifm-color-primary-lightest: #4874ff;
+  --ifm-font-color-base: #00164f;
+  --ifm-background-color: #fbf3ea;
+  --ifm-background-surface-color: #fffbf5;
+  --ifm-navbar-background-color: #073eb6;
+  --ifm-menu-color: var(--ifm-font-color-base);
+  --ifm-menu-color-background-active: #e4ebff;
+  --ifm-menu-color-background-hover: #f8e3cd;
+  --ifm-toc-border-color: var(--contractor-divider);
+  --ifm-code-background: #f7e6d3;
+  --contractor-kraft: #e1ac74;
+  --contractor-divider: #3b3c41;
+  --ifm-font-family-base: 'Segoe UI', system-ui, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  --ifm-color-primary: #9cbaff;
+  --ifm-color-primary-dark: #82a8ff;
+  --ifm-color-primary-darker: #729dff;
+  --ifm-color-primary-darkest: #4980ff;
+  --ifm-color-primary-light: #b6ccff;
+  --ifm-color-primary-lighter: #c6d7ff;
+  --ifm-color-primary-lightest: #e6eeff;
+  --ifm-font-color-base: #f8f1e8;
+  --ifm-background-color: #071530;
+  --ifm-background-surface-color: #10254b;
+  --ifm-menu-color-background-active: #1b3870;
+  --ifm-menu-color-background-hover: #162e5a;
+  --ifm-code-background: #1b3157;
+}
+
+.navbar {
+  border-bottom: 2px solid var(--contractor-divider);
+  color: #fff;
+  --ifm-navbar-link-color: #fff;
+  --ifm-navbar-link-hover-color: #e0edff;
+  --ifm-color-emphasis-200: #2454bc;
+  background-image:
+    linear-gradient(rgb(0 22 79 / 16%), rgb(0 22 79 / 16%)),
+    url('../assets/blue-packing-tape.webp');
+  background-position: center;
+  background-size: cover;
+}
+
+.navbar :is(.navbar__brand, .navbar__link, .navbar__toggle):focus-visible {
+  outline-color: #fff;
+}
+
+.navbar__logo {
+  height: 2.25rem;
+}
+
+.contractor-overview-banner {
+  width: 100%;
+  height: auto;
+}
+
+.theme-doc-sidebar-container,
+.navbar-sidebar {
+  color: #00164f;
+  background-color: var(--contractor-kraft);
+  --ifm-menu-color: #00164f;
+  --ifm-menu-color-active: #00164f;
+  --ifm-menu-color-background-active: #fff0de;
+  --ifm-menu-color-background-hover: #efc69d;
+  --ifm-navbar-link-color: #00164f;
+  --ifm-navbar-link-hover-color: #00164f;
+  --ifm-color-emphasis-200: #efc69d;
+  --ifm-toc-border-color: var(--contractor-divider);
+  background-image: url('../assets/kraft-cardboard.webp');
+  background-size: 500px 500px;
+}
+
+.theme-doc-toc-desktop {
+  background-color: var(--ifm-background-surface-color);
+  border-radius: var(--ifm-global-radius);
+  --ifm-toc-link-color: var(--ifm-font-color-base);
+}
+
+:root[data-theme='dark'] :is(.theme-doc-sidebar-container, .navbar-sidebar) {
+  --ifm-menu-color-active: #fff;
+  --ifm-menu-color-background-active: #25272c;
+}
+
+.table-of-contents__link--active {
+  font-weight: 600;
+}
