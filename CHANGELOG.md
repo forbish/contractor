@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.28]
+
+<!-- vendored-release-source: a48e37204e27cc071ccace2ad30b796cad4d3092 -->
+
 - Bring the setup wizard and user manual together in one site, with shared navigation and light and dark themes.
 
 ## [1.0.27]
@@ -331,7 +335,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.27...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.28...HEAD
+[1.0.28]: https://github.com/forbish/contractor/compare/v1.0.27...v1.0.28
 [1.0.27]: https://github.com/forbish/contractor/compare/v1.0.26...v1.0.27
 [1.0.26]: https://github.com/forbish/contractor/compare/v1.0.25...v1.0.26
 [1.0.25]: https://github.com/forbish/contractor/compare/v1.0.24...v1.0.25
