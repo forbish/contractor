@@ -75,7 +75,7 @@ jobs:
       - name: Build and test the wizard
         run: |
           node --test tests/test_setup_wizard.mjs
-          python3 tools/build-pages.py "$RUNNER_TEMP/contractor-pages"
+          npm run build:manual -- --out-dir "$RUNNER_TEMP/contractor-pages"
       - name: Validate Renovate configs
         run: |
           npx --yes --package renovate@43.214.2 renovate-config-validator --strict --no-global .github/renovate.json5 default.json examples/renovate.json5

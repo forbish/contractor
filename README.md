@@ -12,7 +12,7 @@
 
 Contractor is a Renovate extension for keeping files from third-party vendors up to date in your repository. Use it when you need a single script, schema or configuration file and would otherwise copy it by hand.
 
-[Setup wizard](https://forbish.github.io/contractor/) · [User manual](https://forbish.github.io/contractor/guide.html) · [Developer guide](DEVELOPERS.md)
+[Setup wizard](https://forbish.github.io/contractor/setup/) · [User manual](https://forbish.github.io/contractor/) · [Developer guide](DEVELOPERS.md)
 
 ## What can I bring in?
 
@@ -26,11 +26,11 @@ Contractor is a Renovate extension for keeping files from third-party vendors up
 
 ## Give Contractor its first job
 
-1. Open the [setup wizard](https://forbish.github.io/contractor/). Choose a source and a destination for each file, or import an existing manifest.
+1. Open the [setup wizard](https://forbish.github.io/contractor/setup/). Choose a source and a destination for each file, or import an existing manifest.
 2. Save the manifest and CI workflow. For automatic updates, merge the generated Renovate settings into your existing config and make sure Renovate is running.
 3. Run the first sync from your repository root. Review and commit the files, their checksums in the manifest and the configuration together.
 
-The manifest is your contract. It records where each file comes from, where it belongs and what version or checksum to expect. Keep one per repository, usually at `.github/contractor.json5`. [See an example](https://forbish.github.io/contractor/guide.html#manual-setup) · [Manifest schema](schemas/contractor.schema.json)
+The manifest is your contract. It records where each file comes from, where it belongs and what version or checksum to expect. Keep one per repository, usually at `.github/contractor.json5`. [See an example](https://forbish.github.io/contractor/getting-started/#manual-setup) · [Manifest schema](schemas/contractor.schema.json)
 
 ## GitHub Action
 
@@ -44,7 +44,7 @@ The default is `check`. Only `sync` writes to the working tree. It never commits
 | `plan` | Download upstream content and show proposed changes, including SHA-256 values, without writing files. |
 | `sync` | Apply changes to a trusted checkout. Reject changed checksums unless the GitHub source changed. |
 
-[Choose an operation and review checksum changes](https://forbish.github.io/contractor/guide.html#operations)
+[Choose an operation and review checksum changes](https://forbish.github.io/contractor/operations/#operations)
 
 ### Copy selected files from an archive
 
@@ -67,16 +67,16 @@ Use a CLI and Actions revision that includes archive support. Versions through 1
 }
 ```
 
-Each `archiveMember` names one regular file. Use exact paths with forward slashes. Contractor downloads the archive once per vendor URL, records its `archiveDigest` and checks each output against its own `digest`. For a fixed URL, supply the verified `archiveDigest` before the first sync. Use `--plan` to review changes and `--strict` to apply them. See the [archive rules and limits](site/guide.html#archives).
+Each `archiveMember` names one regular file. Use exact paths with forward slashes. Contractor downloads the archive once per vendor URL, records its `archiveDigest` and checks each output against its own `digest`. For a fixed URL, supply the verified `archiveDigest` before the first sync. Use `--plan` to review changes and `--strict` to apply them. See the [archive rules and limits](site/manual/operations.md#archives).
 
 ## How updates flow
 
 Review the pin, files and checksums in one pull request.
 
 - **Hosted Renovate** opens the pin PR. The optional [completion workflow](examples/hosted-workflow.yml.in) adds the files and checksums in a second commit. It needs a dedicated GitHub App and a release that includes [the hosted Action](hosted/action.yml). You can also sync the PR branch yourself.
-- **[Self-hosted Renovate](https://forbish.github.io/contractor/guide.html#self-hosted-renovate)** runs Contractor before opening the PR.
+- **[Self-hosted Renovate](https://forbish.github.io/contractor/updates/#self-hosted-renovate)** runs Contractor before opening the PR.
 
-The [CI check](https://forbish.github.io/contractor/guide.html#drift) catches missing or modified copies. For fixed URLs it checks the committed file against its recorded SHA-256. Schedule `check-urls` separately to detect upstream changes without writing files. Downloads over 25 MiB are skipped by default.
+The [CI check](https://forbish.github.io/contractor/operations/#drift) catches missing or modified copies. For fixed URLs it checks the committed file against its recorded SHA-256. Schedule `check-urls` separately to detect upstream changes without writing files. Downloads over 25 MiB are skipped by default.
 
 <details>
 <summary>Show the update diagram</summary>

@@ -5,11 +5,12 @@ on:
     branches: [main]
     paths: &wizard-inputs
       - site/**
-      - assets/contractor.svg
+      - assets/**
       - examples/**
-      # The builder copies bundled dependencies and their licences into the site.
       - package.json
       - package-lock.json
+      - docusaurus.config.mjs
+      - sidebars.mjs
       - npm-shrinkwrap.json
       - .npmrc
       - .gitattributes
@@ -46,9 +47,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
-      - run: python3 tools/build-pages.py "$RUNNER_TEMP/vendored-pages"
+      - run: npm run build:manual -- --out-dir "$RUNNER_TEMP/vendored-pages"
       - id: digest
-        run: echo "index=$(sha256sum "$RUNNER_TEMP/vendored-pages/index.html" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        run: echo "index=$(sha256sum "$RUNNER_TEMP/vendored-pages/setup/index.html" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main' && vars.CONTRACTOR_PAGES_ENABLED == 'true'
         with:
@@ -76,7 +77,7 @@ jobs:
         run: |
           for delay in 0 5 10 20 40; do
             sleep "$delay"
-            if curl --fail --silent --show-error --max-time 15 "${URL%/}/index.html?build=$GITHUB_SHA" -o live.html &&
+            if curl --fail --silent --show-error --max-time 15 "${URL%/}/setup/index.html?build=$GITHUB_SHA" -o live.html &&
                 echo "$EXPECTED  live.html" | sha256sum --check; then
               exit 0
             fi
