@@ -9,8 +9,8 @@
 set -eu
 
 REPO="forbish/contractor"
-RELEASE_TAG="v1.0.28"
-RELEASE_REF="6c8acb760761b4ed2f769bf8c5a92bda20e441a1"
+RELEASE_TAG="v1.0.29"
+RELEASE_REF="e3ca4b21cd2f8b633c9e8d384aa78f94223765b6"
 REF="${VENDORED_REF:-$RELEASE_REF}"
 if [ "$REF" = "$RELEASE_TAG" ] || [ "$REF" = "refs/tags/$RELEASE_TAG" ]; then
 	REF="$RELEASE_REF"
