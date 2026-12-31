@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [1.0.29]
+
+<!-- vendored-release-source: df9673ded313e1de72bac3b42a2d423daf7fce99 -->
+
+- Include the changes through [df9673d](https://github.com/forbish/contractor/compare/v1.0.28...df9673ded313e1de72bac3b42a2d423daf7fce99).
+
+
+
+
+### 📦 Dependencies
+* Update react monorepo to v19.3.1 by @renovate[bot] in https://github.com/forbish/contractor/pull/91
+### Other Changes
+* Promote Contractor v1.0.28 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/93
+
 ## [1.0.28]
 
 <!-- vendored-release-source: a48e37204e27cc071ccace2ad30b796cad4d3092 -->
@@ -335,7 +349,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.28...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.29...HEAD
+[1.0.29]: https://github.com/forbish/contractor/compare/v1.0.28...v1.0.29
 [1.0.28]: https://github.com/forbish/contractor/compare/v1.0.27...v1.0.28
 [1.0.27]: https://github.com/forbish/contractor/compare/v1.0.26...v1.0.27
 [1.0.26]: https://github.com/forbish/contractor/compare/v1.0.25...v1.0.26
