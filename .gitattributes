@@ -5,3 +5,4 @@
 .github/scripts/release-changelog.py text eol=lf
 .github/scripts/release-gate.py text eol=lf
 .github/scripts/open-pages-pin-pr.py text eol=lf
+.github/scripts/dependency-evidence.py text eol=lf

@@ -30,7 +30,7 @@ from pathlib import Path, PurePosixPath
 from types import TracebackType
 from typing import Protocol, cast
 
-__version__ = "1.0.22"
+__version__ = "1.0.32"
 MANIFEST_PATH = Path(".github/contractor.json5")
 LEGACY_MANIFEST_PATH = Path("vendored.json")
 EXECUTABLE_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
@@ -1129,8 +1129,8 @@ MANIFEST_LOCATIONS = tuple(
     Path(name.replace("renovate", "contractor")) for name in RENOVATE_CONFIG_LOCATIONS
 ) + (Path("contractor.yml"), LEGACY_MANIFEST_PATH)
 
-VENDORED_RELEASE_TAG = "v1.0.22"
-VENDORED_ACTION_REF = "a2438eb73c43f1d3c0c6c4b1e9e0dd1524c7b520"
+VENDORED_RELEASE_TAG = "v1.0.32"
+VENDORED_ACTION_REF = "7b7a3fa9efe82f750bad372a3d6b3ac1e6dc7d0b"
 BOOTSTRAP_WORKFLOW = """name: vendored-sync-check
 
 on:
