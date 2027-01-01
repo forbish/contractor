@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.0.34]
+
+<!-- vendored-release-source: 1674e2554cd53d39b063187a91a1ef438ba8f4c7 -->
+
+- Include the changes through [1674e25](https://github.com/forbish/contractor/compare/v1.0.33...1674e2554cd53d39b063187a91a1ef438ba8f4c7).
+
+
+
+
+### Other Changes
+* Promote Contractor v1.0.33 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/104
+* Track release helpers from Handbook main by @forbish in https://github.com/forbish/contractor/pull/106
+
 ## [1.0.33]
 
 <!-- vendored-release-source: c9decc1e331b8bd62a7569e42536b2eac3cfc194 -->
@@ -402,7 +415,8 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.33...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.34...HEAD
+[1.0.34]: https://github.com/forbish/contractor/compare/v1.0.33...v1.0.34
 [1.0.33]: https://github.com/forbish/contractor/compare/v1.0.32...v1.0.33
 [1.0.32]: https://github.com/forbish/contractor/compare/v1.0.31...v1.0.32
 [1.0.31]: https://github.com/forbish/contractor/compare/v1.0.30...v1.0.31
