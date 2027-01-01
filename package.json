@@ -1,8 +1,19 @@
 {
   "name": "forbish-contractor",
   "private": true,
+  "overrides": {
+    "tinypool": "2.2.0",
+    "websocket-driver": "0.8.3"
+  },
   "devDependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
     "js-yaml": "5.6.2",
-    "json5": "2.2.3"
+    "json5": "2.2.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "scripts": {
+    "build:manual": "docusaurus build"
   }
 }

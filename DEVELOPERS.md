@@ -14,7 +14,8 @@ before starting work with the engineering skills.
 | [`schemas/contractor.schema.json`](schemas/contractor.schema.json)      | Published manifest schema                                |
 | [`default.json`](default.json) and [`examples/`](examples/)         | Renovate preset and workflow templates                  |
 | [`hosted/`](hosted/)                                              | Optional GitHub App writer for hosted Renovate PRs       |
-| [`site/`](site/) and [`tools/build-pages.py`](tools/build-pages.py) | Wizard and user manual on GitHub Pages                   |
+| [`site/Wizard.jsx`](site/Wizard.jsx), [`site/setup.mjs`](site/setup.mjs) and [`tools/build-pages.py`](tools/build-pages.py) | Setup wizard UI, configuration logic and release-pinned templates |
+| [`site/manual/`](site/manual/) | Docusaurus user manual |
 | [`assets/`](assets/) | Shared logo and GitHub App avatar |
 
 ## Logo
@@ -64,15 +65,31 @@ Trunk is available for local linting. CI validates the Renovate configs with the
 ## Preview the wizard and manual
 
 ```sh
-python3 tools/build-pages.py /tmp/vendored-pages
+npm ci --ignore-scripts
+npm run build:manual -- --out-dir /tmp/vendored-pages/contractor
 python3 -m http.server --directory /tmp/vendored-pages 8000
 ```
 
-Open `http://localhost:8000/` for the wizard or `/guide.html` for the manual. The build uses the same stylesheet for both pages and bundles the wizard’s templates and JavaScript into its page.
+Open `http://localhost:8000/contractor/` for the manual or append `setup/` for the wizard. The Docusaurus build runs the Python template generator before assembling the site. Edit the manual in `site/manual/`.
 
 Edit the Mermaid block under [How updates flow](README.md#how-updates-flow) to change the diagram. Run [Export sync diagram](.github/workflows/diagram.yml) when you need a standalone SVG. The workflow uploads the SVG and Mermaid source together as a downloadable artifact.
 
 ## Release maintenance
+
+The read-only plan checks isolated Renovate updates to the runtime parsers in
+`requirements.txt` against the signed merge, exact PR test run and previous
+immutable release. It repeats the check on the version commit’s parent before
+tagging. A replacement PR must use `pr-repair/<original-number>` and an author
+whose numeric GitHub ID is in the space-separated `REPAIR_AUTHORS` variable.
+Missing evidence stops that automatic patch. Human changes and batches keep
+the ordinary release path. A changed CLI pin alone is excluded only when it
+exactly matches the generated installer and Action promotion.
+
+The publisher compares both archives with Git before signing and downloads
+the published assets for a byte comparison before requesting promotion.
+A failed readback needs reconciliation of the existing release. Never move
+the tag to retry. Pages checks the live wizard against the deployed build.
+
 
 Routine Renovate digest, patch, and minor updates can auto-merge through the normal protected PR checks. Major dependency updates go through regular review. Every green merge to `main` builds and verifies the source archives.
 
@@ -80,7 +97,7 @@ The release reconciler processes the current green `main` commit after CI and se
 
 The scoped Publisher App creates the protected tag from the release PR merge after the exact `test`, `lint`, `build-archives`, `codeql`, and `pip-audit` checks succeed. If main advances first, the reconciler prepares refreshed numbered notes for the same version and checks the new candidate. An existing unpublished tag is reserved for its original commit. The tag API cannot reserve a tag and check the main tip atomically. Automatic publication stops if the tag is stale at workflow admission. For interrupted publication or a tag without a run, review the reserved SHA and dispatch the release workflow on that same tag with `gh workflow run release.yml --ref TAG`. Recovery still verifies reviewed history, the required checks, the version and the release assets.
 
-The [release workflow](.github/workflows/release.yml) validates the numbered changelog and CLI version before packaging. It builds the archives and SBOM, signs and attests the checksums, verifies them, then publishes the assets. The promotion PR updates the installer and wizard pins together after verifying the immutable release. A pin-only promotion still runs normal CI and the archive build. It does not start another release. See the [user manual](https://forbish.github.io/contractor/guide.html#verify-release) for public verification.
+The [release workflow](.github/workflows/release.yml) validates the numbered changelog and CLI version before packaging. It builds the archives and SBOM, signs and attests the checksums, verifies them, then publishes the assets. The promotion PR updates the installer and wizard pins together after verifying the immutable release. A pin-only promotion still runs normal CI and the archive build. It does not start another release. See the [user manual](https://forbish.github.io/contractor/releases/#verify-release) for public verification.
 
 ### Repository setup and recovery
 

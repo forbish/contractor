@@ -2,6 +2,59 @@
 
 ## [Unreleased]
 
+## [1.0.30]
+
+<!-- vendored-release-source: 33043b61db0b0ab2e4579c83b3bd38d601b50187 -->
+
+- Include the changes through [33043b6](https://github.com/forbish/contractor/compare/v1.0.29...33043b61db0b0ab2e4579c83b3bd38d601b50187).
+
+
+
+
+### Other Changes
+* Promote Contractor v1.0.29 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/96
+* Clarify local notes and single-state issue triage by @forbish in https://github.com/forbish/contractor/pull/94
+
+## [1.0.29]
+
+<!-- vendored-release-source: df9673ded313e1de72bac3b42a2d423daf7fce99 -->
+
+- Include the changes through [df9673d](https://github.com/forbish/contractor/compare/v1.0.28...df9673ded313e1de72bac3b42a2d423daf7fce99).
+
+
+
+
+### 📦 Dependencies
+* Update react monorepo to v19.3.1 by @renovate[bot] in https://github.com/forbish/contractor/pull/91
+### Other Changes
+* Promote Contractor v1.0.28 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/93
+
+## [1.0.28]
+
+<!-- vendored-release-source: a48e37204e27cc071ccace2ad30b796cad4d3092 -->
+
+- Bring the setup wizard and user manual together in one site, with shared navigation and light and dark themes.
+
+## [1.0.27]
+
+<!-- vendored-release-source: 75b35023447149dfb8130743afeeb3fa6dded189 -->
+
+- Keep the previous CLI installed if an upgrade fails during setup.
+- Verify parser updates against the tested pull request and check published files against the release build.
+
+## [1.0.26]
+
+<!-- vendored-release-source: 1eac5188184904aab67b698f13f428c5834b1a32 -->
+
+- Include the changes through [1eac518](https://github.com/forbish/contractor/compare/v1.0.25...1eac5188184904aab67b698f13f428c5834b1a32).
+
+
+
+
+### Other Changes
+* Promote Contractor v1.0.25 setup defaults by @contractor-release[bot] in https://github.com/forbish/contractor/pull/82
+* Feature Contractor artwork in the README by @forbish in https://github.com/forbish/contractor/pull/84
+
 ## [1.0.25]
 
 <!-- vendored-release-source: d235e6f27b49a81b5c3e454d5d00aab1e7294943 -->
@@ -309,7 +362,12 @@
 - Use a YAML manifest named `contractor.yml` to track files from third-party vendors.
 - Provide a pinned GitHub Action, setup wizard, and Renovate integration.
 
-[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.25...HEAD
+[Unreleased]: https://github.com/forbish/contractor/compare/v1.0.30...HEAD
+[1.0.30]: https://github.com/forbish/contractor/compare/v1.0.29...v1.0.30
+[1.0.29]: https://github.com/forbish/contractor/compare/v1.0.28...v1.0.29
+[1.0.28]: https://github.com/forbish/contractor/compare/v1.0.27...v1.0.28
+[1.0.27]: https://github.com/forbish/contractor/compare/v1.0.26...v1.0.27
+[1.0.26]: https://github.com/forbish/contractor/compare/v1.0.25...v1.0.26
 [1.0.25]: https://github.com/forbish/contractor/compare/v1.0.24...v1.0.25
 [1.0.24]: https://github.com/forbish/contractor/compare/v1.0.23...v1.0.24
 [1.0.23]: https://github.com/forbish/contractor/compare/v1.0.22...v1.0.23

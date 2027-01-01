@@ -1,0 +1,196 @@
+.wizard {
+  --wizard-line: color-mix(in srgb, var(--ifm-font-color-base) 25%, var(--ifm-background-color));
+  --wizard-selected: color-mix(in srgb, var(--ifm-color-primary) 13%, var(--ifm-background-color));
+  min-width: 0;
+  margin-block: 1.75rem;
+}
+
+.steps {
+  display: flex;
+  gap: .5rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem .6rem .7rem;
+  border-bottom: 2px solid var(--wizard-line);
+  font-weight: 600;
+}
+
+.steps li[aria-current='step'] {
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-color-primary);
+}
+
+.steps span {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--wizard-selected);
+  font-size: .85rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.panel,
+.dialog {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--wizard-line);
+  border-radius: .6rem;
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+  min-width: 0;
+}
+
+.panel + .panel,
+.panel + button {
+  margin-top: 1rem;
+}
+
+.columns .panel + .panel {
+  margin-top: 0;
+}
+
+.panel h2 {
+  font-size: 1.4rem;
+  margin: 0 0 1rem;
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+.actions,
+.sourceChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: 1rem;
+}
+
+.sourceChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 1rem;
+}
+
+.wizard :global(.button--secondary) {
+  color: var(--ifm-font-color-base);
+  background: var(--ifm-background-color);
+  border-color: var(--wizard-line);
+}
+
+.wizard :global(.button--secondary):hover,
+.wizard button[aria-pressed='true'] {
+  background: var(--wizard-selected);
+  border-color: var(--ifm-color-primary);
+}
+
+.wizard :global(.button--primary) {
+  color: var(--ifm-background-color);
+}
+
+.fields {
+  display: grid;
+  gap: .7rem;
+}
+
+.wizard label {
+  display: block;
+  font-size: .94rem;
+  font-weight: 600;
+}
+
+.wizard :is(input:not([type='checkbox'], [type='radio']), textarea, select) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-block: .25rem .35rem;
+  padding: .55rem .65rem;
+  border: 1px solid var(--wizard-line);
+  border-radius: .3rem;
+  font: inherit;
+  font-weight: 400;
+  background: var(--ifm-background-color);
+  color: var(--ifm-font-color-base);
+}
+
+.wizard :is(input, textarea, select, button, pre):focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.wizard .choice {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+  margin-block: .65rem;
+}
+
+.choice input {
+  flex: none;
+  accent-color: var(--ifm-color-primary);
+}
+
+.modeOptions,
+.fileList {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.fileList li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem;
+  padding-block: .6rem;
+  border-bottom: 1px solid var(--wizard-line);
+  overflow-wrap: anywhere;
+}
+
+.wizard small {
+  display: block;
+  font-size: .84rem;
+  font-weight: 400;
+}
+
+.dialog {
+  width: min(34rem, calc(100% - 2rem));
+}
+
+.dialog::backdrop {
+  background: rgb(7 21 48 / 60%);
+}
+
+.fileSelect,
+.commitNote {
+  margin-block: 1rem;
+}
+
+.wizard pre {
+  overflow: auto;
+  max-height: 23rem;
+}
+
+.error {
+  margin-bottom: 0;
+  color: var(--ifm-color-danger-dark);
+}
+
+@media (max-width: 1150px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

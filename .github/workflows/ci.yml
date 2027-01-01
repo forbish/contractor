@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -31,7 +32,11 @@ jobs:
       - name: Install test dependencies
         run: python3 -m pip install --upgrade pip==26.3.1 pytest==9.2.0 -r requirements.txt
       - name: Run tests
-        run: python3 -m pytest tests/ -q
+        run: |
+          pin=$(sed -n 's/^RELEASE_REF="\([0-9a-f]\{40\}\)"$/\1/p' install.sh)
+          test -n "$pin"
+          git show "$pin:tools/sync-vendored.py" > "$RUNNER_TEMP/released.py"
+          RELEASED_CLI="$RUNNER_TEMP/released.py" python3 -m pytest tests/ -q
       - name: Prepare a consumer checkout without the CLI
         shell: bash
         run: |
@@ -70,7 +75,7 @@ jobs:
       - name: Build and test the wizard
         run: |
           node --test tests/test_setup_wizard.mjs
-          python3 tools/build-pages.py "$RUNNER_TEMP/contractor-pages"
+          npm run build:manual -- --out-dir "$RUNNER_TEMP/contractor-pages"
       - name: Validate Renovate configs
         run: |
           npx --yes --package renovate@43.214.2 renovate-config-validator --strict --no-global .github/renovate.json5 default.json examples/renovate.json5

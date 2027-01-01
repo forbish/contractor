@@ -1,0 +1,28 @@
+---
+title: About Contractor
+sidebar_label: Overview
+slug: /
+sidebar_position: 0
+---
+
+import ThemedImage from '@theme/ThemedImage';
+import useBaseUrl from '@docusaurus/useBaseUrl';
+
+<ThemedImage
+  alt="Contractor fitting a door handle beside a box marked Vendor"
+  className="contractor-overview-banner"
+  sources={{
+    light: useBaseUrl('/readme-banner-light.webp'),
+    dark: useBaseUrl('/readme-banner.jpg'),
+  }}
+  width={1280}
+  height={640}
+/>
+
+# About Contractor
+
+Renovate keeps versioned dependencies up to date from package sources. Contractor extends that workflow to a wider range of components from third-party vendors. It delivers updates from GitHub releases, branches or direct download URLs for the files you choose, including scripts, JSON schemas and shared configuration.
+
+The manifest acts as a contract between your repository and its vendors. It tells Contractor which files to deliver, where to fetch them and where to put them. Renovate can propose updates to tracked versions and commits, and Contractor brings the updated files and their checksums into the same pull request. For fixed URLs, you can schedule Contractor to check for upstream changes.
+
+[Get started with your first sync](getting-started.md) · [Open the setup wizard](setup.mdx)
