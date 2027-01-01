@@ -1129,8 +1129,8 @@ MANIFEST_LOCATIONS = tuple(
     Path(name.replace("renovate", "contractor")) for name in RENOVATE_CONFIG_LOCATIONS
 ) + (Path("contractor.yml"), LEGACY_MANIFEST_PATH)
 
-VENDORED_RELEASE_TAG = "v1.0.32"
-VENDORED_ACTION_REF = "7b7a3fa9efe82f750bad372a3d6b3ac1e6dc7d0b"
+VENDORED_RELEASE_TAG = "v1.0.33"
+VENDORED_ACTION_REF = "5e802fe2e0c597a62457ff8c793f39d8a8e4d213"
 BOOTSTRAP_WORKFLOW = """name: vendored-sync-check
 
 on:
